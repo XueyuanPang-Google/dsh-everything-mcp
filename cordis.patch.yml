@@ -1,0 +1,32 @@
+# Everything search bundle — portable configuration.
+#
+# No machine-specific absolute paths appear here, so one packed copy of this
+# bundle installs on any Windows machine running DeepSeek Harness:
+#   - the MCP server runs on the same Node runtime that hosts the Harness
+#     (ELECTRON_RUN_AS_NODE makes the Electron executable act as node), and
+#   - the server script and skill directory are resolved through the profile
+#     that installed this bundle ($DSH_PROFILE_DIR/node_modules/@local/everything-mcp).
+# Every `!!js` value is a Loader expression evaluated when the row loads.
+- insert:
+    - id: mcp-everything
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: !!js process.platform !== 'win32'
+      config:
+        serverName: everything
+        transport: stdio
+        command: !!js 'process.env.DSH_NODE_EXECUTABLE || process.execPath'
+        args:
+          - !!js '(() => { const path = process.getBuiltinModule("node:path"); const url = process.getBuiltinModule("node:url"); const profileDir = process.env.DSH_PROFILE_DIR || url.fileURLToPath(new URL(".", baseUrl)); return path.join(profileDir, "node_modules", "@local", "everything-mcp", "server", "mcp-server.mjs"); })()'
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        failOnStartupError: true
+        toolCallTimeoutMs: 660000
+
+    - id: skill-filesystem-everything
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      disabled: !!js process.platform !== 'win32'
+      config:
+        providerName: everything-bundle
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js '(() => { const path = process.getBuiltinModule("node:path"); const url = process.getBuiltinModule("node:url"); const profileDir = process.env.DSH_PROFILE_DIR || url.fileURLToPath(new URL(".", baseUrl)); return path.join(profileDir, "node_modules", "@local", "everything-mcp", "skills"); })()'

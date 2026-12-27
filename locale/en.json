@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Everything search",
+    "description": "Finds files and folders anywhere on this PC through the Everything index, and can count, export, or display the matches. Adds the mcp__everything__search, count, export, show, cli, and status tools plus an everything-search skill. Everything must be running and the volume indexed; the index holds names, sizes, and dates, not file contents; Windows only. Turning the bundle off removes the tools and the skill.",
+    "detail": "docs/DETAIL.md"
+  }
+}
