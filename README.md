@@ -23,7 +23,7 @@
 > **仅 Windows 10 / 11。** 插件自带 MCP 服务端、`everything-search` 技能与 `es.exe`，但**不包含 Everything 本体**。请先安装并运行 [voidtools Everything](https://www.voidtools.com/downloads/)；缺失时 `mcp__everything__status` 会给出明确引导。
 
 <p align="center">
-  <img src="docs/preview.svg" width="600" alt="Everything search — agent 工具调用预览" />
+  <img src="docs/preview.svg" width="100%" alt="Everything search — agent 工具调用与搜索结果预览" />
 </p>
 
 ## ✨ 亮点

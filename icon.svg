@@ -1,10 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#eef3fa"/>
-  <g stroke="#247bbf" stroke-width="3.5" stroke-linecap="round">
-    <path d="M12 20h30"/>
-    <path d="M12 30h22"/>
-    <path d="M12 40h16"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="iconTitle">
+  <title id="iconTitle">Everything Search for DeepSeek Harness</title>
+  <defs>
+    <linearGradient id="bg" x1="14" y1="6" x2="114" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="0.48" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.18" cy="0.08" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#042f2e" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#glow)"/>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#shade)"/>
+  <rect x="3.25" y="3.25" width="121.5" height="121.5" rx="28.75" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="2.5"/>
+  <g fill="#ffffff">
+    <rect x="24" y="29" width="43" height="8" rx="4" opacity="0.96"/>
+    <rect x="24" y="43" width="33" height="8" rx="4" opacity="0.9"/>
+    <rect x="24" y="57" width="21" height="8" rx="4" opacity="0.82"/>
   </g>
-  <circle cx="40" cy="36" r="12" stroke="#1d5f95" stroke-width="4" fill="#ffffff" fill-opacity="0.85"/>
-  <path d="M49 45l8 8" stroke="#1d5f95" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="78" cy="75" r="21" fill="#ffffff" fill-opacity="0.13" stroke="#ffffff" stroke-width="8.5"/>
+  <path d="M92 90 L105 103" fill="none" stroke="#ffffff" stroke-width="10.5" stroke-linecap="round"/>
+  <path d="M64.5 66 A16 16 0 0 1 75 60" fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="99" cy="31" r="3" fill="#ffffff" opacity="0.6"/>
+  <circle cx="108" cy="40" r="1.5" fill="#ffffff" opacity="0.42"/>
 </svg>
