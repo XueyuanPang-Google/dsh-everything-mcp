@@ -16,30 +16,30 @@ the Everything index on the local machine.
 
 ## Install
 
-The bundle is a normal npm tarball (`everything-mcp-1.2.0.tgz`). The patch inside it contains **no
-absolute paths**, so the same file works on every PC.
+The plugin is distributed as a DeepSeek Harness bundle from
+<https://github.com/XueyuanPang-Google/dsh-everything-mcp>. The patch contains **no absolute paths**,
+so the same source works on every Windows PC.
 
-1. Copy `everything-mcp-1.2.0.tgz` to the target PC (any folder, e.g. `C:\Users\<you>\Downloads`).
-2. In DeepSeek Harness open **Plugins**, choose **Add plugin**, and enter the absolute path of the
-   tarball, for example:
+### From the repository address
 
-   ```
-   C:\Users\<you>\Downloads\everything-mcp-1.2.0.tgz
-   ```
-
-   Equivalent command line, from any shell:
+1. In DeepSeek Harness open **Plugins**, choose **Add plugin**, and enter:
 
    ```
-   dsh plugin --profile desktop add "C:\Users\<you>\Downloads\everything-mcp-1.2.0.tgz"
+   github:XueyuanPang-Google/dsh-everything-mcp
    ```
 
-3. Make sure the new **Everything search** bundle is enabled in **Plugins**. The two rows it inserts
+2. Make sure the new **Everything search** bundle is enabled in **Plugins**. The two rows it inserts
    (`mcp-everything`, `skill-filesystem-everything`) appear immediately.
-4. Open a **new session** — the tool list and the skill catalog are built per session.
+3. Open a **new session** — the tool list and the skill catalog are built per session.
 
-If your build insists on a folder instead of a tarball, unzip `everything-mcp-1.2.0.zip` to a
-permanent location and pick that folder in **Add plugin**; the profile then links to that folder, so do
-not delete or move it.
+### From a local clone
+
+```powershell
+git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
+```
+
+Pick that folder in **Add plugin**. The profile links to the folder, so do not delete or move it after
+installing; changes are picked up after reloading the plugin or opening a new session.
 
 ## Verify
 
@@ -73,13 +73,13 @@ should come back. The `everything-search` skill should be listed in the session'
   Harness process (for example a `.env` next to the profile). The defaults cover a standard install
   under `C:\Program Files\Everything` and the bundled CLI.
 - **`Cannot find module ... mcp-server.mjs`:** the package is not at
-  `<profile>\node_modules\@local\everything-mcp`. Reinstall it from the tarball instead of copying
-  files by hand.
+  `<profile>\node_modules\@local\everything-mcp`. Reinstall it from the repository address instead of
+  copying files by hand.
 
 ## Upgrade and removal
 
-- **Upgrade:** remove the bundle in **Plugins**, then add the newer tarball. Session history keeps the
-  tool names because `serverName` stays `everything`.
+- **Upgrade:** remove the bundle in **Plugins**, then add the repository address again. Session history
+  keeps the tool names because `serverName` stays `everything`.
 - **Remove:** disable or remove the bundle in **Plugins**. The tools, the skill, and the rows in
   `cordis.patch.yml` disappear; nothing else on the PC is touched.
 
@@ -116,29 +116,30 @@ Everything 索引。
 
 ## 安装
 
-扩展包就是普通的 npm 压缩包（`everything-mcp-1.2.0.tgz`），其中的 patch 不含任何绝对路径，同一份
-文件可在任意电脑上使用。
+插件以 DeepSeek Harness bundle 的形式发布在
+<https://github.com/XueyuanPang-Google/dsh-everything-mcp>，其中的 patch 不含任何绝对路径，同一份源码
+可在任意 Windows 电脑上使用。
 
-1. 把 `everything-mcp-1.2.0.tgz` 复制到目标电脑（任意目录，如 `C:\Users\<你>\Downloads`）。
-2. 打开 DeepSeek Harness 的 **插件（Plugins）** 页面，点击 **添加插件（Add plugin）**，填入压缩包的
-   绝对路径，例如：
+### 通过仓库地址安装
 
-   ```
-   C:\Users\<你>\Downloads\everything-mcp-1.2.0.tgz
-   ```
-
-   也可以用命令行：
+1. 打开 DeepSeek Harness 的 **插件（Plugins）** 页面，点击 **添加插件（Add plugin）**，填入：
 
    ```
-   dsh plugin --profile desktop add "C:\Users\<你>\Downloads\everything-mcp-1.2.0.tgz"
+   github:XueyuanPang-Google/dsh-everything-mcp
    ```
 
-3. 在 **插件** 页确认新增的 **Everything 搜索** 已启用。它插入的两行（`mcp-everything`、
+2. 在 **插件** 页确认新增的 **Everything 搜索** 已启用。它插入的两行（`mcp-everything`、
    `skill-filesystem-everything`）会立即出现。
-4. 打开一个 **新会话**：工具列表和技能目录是按会话生成的。
+3. 打开一个 **新会话**：工具列表和技能目录是按会话生成的。
 
-如果你的版本只接受文件夹，请把 `everything-mcp-1.2.0.zip` 解压到固定目录后在 **添加插件** 中选中它；
-此时档案会链接到该目录，请不要删除或移动它。
+### 通过本地克隆安装
+
+```powershell
+git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
+```
+
+在 **添加插件** 中选中该目录。档案会链接到该目录，安装后请不要删除或移动它；改动在重载插件或
+新开会话后生效。
 
 ## 验证
 
@@ -168,11 +169,11 @@ everything_installed: yes
   `EVERYTHING_EXE_PATH` 指向 `Everything.exe`，或用 `EVERYTHING_ES_PATH` 指定另一个 `es.exe`。
   默认已覆盖 `C:\Program Files\Everything` 和随包附带的 CLI。
 - **`Cannot find module ... mcp-server.mjs`**：包不在 `<档案>\node_modules\@local\everything-mcp`。
-  请用压缩包重新安装，不要手工复制文件。
+  请用仓库地址重新安装，不要手工复制文件。
 
 ## 升级与卸载
 
-- **升级**：在 **插件** 中移除旧包，再添加新压缩包。`serverName` 仍为 `everything`，历史会话中的工具名
+- **升级**：在 **插件** 中移除旧包，再添加一次仓库地址。`serverName` 仍为 `everything`，历史会话中的工具名
   保持不变。
 - **卸载**：在 **插件** 中禁用或移除。工具、技能以及 `cordis.patch.yml` 中的行都会消失，不影响其他内容。
 

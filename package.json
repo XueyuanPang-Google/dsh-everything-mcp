@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Search and control the Everything index on this Windows machine.",
   "scripts": {
-    "test": "node --test test",
+    "test": "node --test test/mcp-server.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "engines": {

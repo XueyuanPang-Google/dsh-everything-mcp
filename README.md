@@ -154,7 +154,7 @@ C:\Users\me\Documents\2025\annual-report.pdf
 ## 🛠️ 开发与测试
 
 ```text
-node --test test       # 12 项单元测试
+node --test test/mcp-server.test.mjs  # 12 项单元测试
 node scripts/smoke.mjs # MCP 协议冒烟（不需要安装 Everything）
 ```
 

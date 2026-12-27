@@ -19,7 +19,7 @@ jobs:
         run: node --check server/mcp-server.mjs
 
       - name: Unit tests
-        run: node --test test
+        run: node --test test/mcp-server.test.mjs
 
       - name: Protocol smoke test
         run: node scripts/smoke.mjs
