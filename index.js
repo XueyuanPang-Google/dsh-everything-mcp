@@ -1,15 +1,21 @@
 /** Host half of the Everything bundle: a small local HTTP action bridge for the Client UI. */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { locateEverythingExe, resolveEsPath } from './lib/everything-paths.mjs';
+import { esPathInfo, locateEverythingExe, managedEsPath, resolveEsPath } from './lib/everything-paths.mjs';
 import { systemTool, terminateProcessTree } from './lib/system-tool.mjs';
 import { cleanOutput, firstLine } from './lib/text.mjs';
+import { compareVersions } from './lib/versions.mjs';
+import { extractZipEntry } from './lib/zip.mjs';
+import { downloadBuffer, getEverythingCatalog, getLatestEsRelease, resetUpdateCaches, sha256Hex } from './lib/update-sources.mjs';
 
 export { pathSearchDirs } from './lib/everything-paths.mjs';
 export { cleanOutput };
+export { compareVersions } from './lib/versions.mjs';
+export { resetUpdateCaches } from './lib/update-sources.mjs';
+export { managedEsPath, esPathInfo } from './lib/everything-paths.mjs';
 
 const ROUTE_PATH = '/everything-mcp/actions';
 function esPath() {
@@ -25,6 +31,11 @@ const SHELL_FOLDERS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\E
 const STATUS_CACHE_TTL_MS = 2000;
 const WINGET_CACHE_TTL_MS = 60000;
 const DOWNLOAD_DIR_CACHE_TTL_MS = 60000;
+const FILE_VERSION_CACHE_TTL_MS = 10 * 60 * 1000;
+const UPDATE_FETCH_TIMEOUT_MS = 20000;
+const UPDATE_DOWNLOAD_TIMEOUT_MS = 60000;
+const ES_ARCHIVE_MAX_BYTES = 5 * 1024 * 1024;
+const EVERYTHING_INSTALLER_MAX_BYTES = 120 * 1024 * 1024;
 
 let statusCache = null;
 let statusInflight = null;
@@ -32,6 +43,7 @@ let wingetCache = null;
 let wingetInflight = null;
 let downloadDirCache = null;
 let downloadDirInflight = null;
+let fileVersionCache = null;
 
 export function resetHostCaches() {
   statusCache = null;
@@ -40,9 +52,11 @@ export function resetHostCaches() {
   wingetInflight = null;
   downloadDirCache = null;
   downloadDirInflight = null;
+  fileVersionCache = null;
+  resetUpdateCaches();
 }
 
-const ACTIONS = new Set(['status', 'install', 'download', 'start']);
+const ACTIONS = new Set(['status', 'install', 'download', 'start', 'updates', 'update-es', 'reset-es', 'update-everything']);
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -96,6 +110,7 @@ function redactStatus(status) {
   const safe = { ...status, local: false };
   delete safe.exePath;
   delete safe.esPath;
+  delete safe.managedEsPath;
   delete safe.wingetPath;
   delete safe.downloadDir;
   delete safe.esError;
@@ -273,6 +288,41 @@ export async function resolveDownloadDir({ fresh = false, now = Date.now, ttlMs 
   }
 }
 
+/** Read Everything.exe's FileVersion (cached) even when the running process is still old. */
+export async function readFileVersion(exePath, deps = {}) {
+  if (typeof exePath !== 'string' || exePath === '') return null;
+  const now = deps.now ?? Date.now;
+  if (fileVersionCache && fileVersionCache.exePath === exePath && now() < fileVersionCache.expiresAt) {
+    return fileVersionCache.value;
+  }
+  const env = deps.env ?? process.env;
+  const run = deps.run ?? runCommand;
+  const exists = deps.exists ?? existsSync;
+  const psExe = systemTool(path.win32.join('WindowsPowerShell', 'v1.0', 'powershell.exe'), env, exists);
+  if (!psExe) return null;
+  const escaped = String(exePath).replace(/'/g, "''");
+  const script = `[System.Diagnostics.FileVersionInfo]::GetVersionInfo('${escaped}').FileVersion`;
+  let value = null;
+  try {
+    const result = await run(psExe, ['-NoProfile', '-NonInteractive', '-Command', script], { timeoutMs: 5000 });
+    if (result.ok) value = firstLine(result.stdout);
+  } catch {
+    value = null;
+  }
+  fileVersionCache = { exePath, value, expiresAt: now() + FILE_VERSION_CACHE_TTL_MS };
+  return value;
+}
+
+/** Installed Everything version: running version first, then the exe's file version (cached). */
+export async function readInstalledEverythingVersion(status, deps = {}) {
+  const running = status && typeof status.everythingVersion === 'string' && status.everythingVersion !== ''
+    ? status.everythingVersion
+    : null;
+  if (!deps.preferFileVersion && running) return running;
+  const file = await readFileVersion(status && status.exePath, deps);
+  return file || running || null;
+}
+
 let busyAction = null;
 
 function presentStatus(snapshot) {
@@ -285,11 +335,16 @@ async function probeStatus(options = {}) {
   const exists = options.exists ?? existsSync;
   const run = options.run ?? runCommand;
   const locate = options.locateExe ?? locateExe;
-  const resolveEsPath = options.resolveEsPath ?? esPath;
+  const resolveEs = options.esPathInfo
+    ? options.esPathInfo
+    : (typeof options.resolveEsPath === 'function'
+      ? () => ({ path: options.resolveEsPath(), source: 'custom' })
+      : () => esPathInfo(env, { exists }));
   const findWingetFn = options.findWinget ?? findWinget;
   const resolveDir = options.resolveDownloadDir ?? resolveDownloadDir;
   const exePath = locate({ env });
-  const currentEsPath = resolveEsPath();
+  const esInfo = resolveEs();
+  const currentEsPath = esInfo.path;
   const esExists = exists(currentEsPath);
   let esVersion = null;
   let esError = null;
@@ -317,6 +372,8 @@ async function probeStatus(options = {}) {
     everythingVersion,
     esPath: currentEsPath,
     esExists,
+    esSource: esInfo.source ?? 'bundled',
+    managedEsPath: managedEsPath(env),
     esVersion,
     esError,
     wingetAvailable: Boolean(winget),
@@ -565,11 +622,305 @@ async function startEverything() {
   });
 }
 
-export async function handleAction(action) {
+const WINGET_UPGRADE_BASE_ARGS = [
+  'upgrade', '--id', 'voidtools.Everything', '--exact', '--source', 'winget',
+  '--accept-package-agreements', '--accept-source-agreements',
+];
+
+/** Download a release, verifying its SHA-256 when the source provides one. */
+async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes } = {}) {
+  const candidates = [];
+  if (release.apiUrl) candidates.push({ url: release.apiUrl, headers: { accept: 'application/octet-stream' } });
+  if (release.url) candidates.push({ url: release.url, headers: {} });
+  let lastError = null;
+  for (const candidate of candidates) {
+    try {
+      const buffer = await downloadBuffer(candidate.url, { fetchImpl, headers: candidate.headers, timeoutMs, maxBytes });
+      if (release.sha256) {
+        const actual = sha256Hex(buffer);
+        if (actual !== release.sha256) {
+          const error = new Error(`SHA-256 mismatch for ${release.assetName ?? release.fileName ?? release.url}: expected ${release.sha256}, got ${actual}.`);
+          error.code = 'update-checksum';
+          throw error;
+        }
+      }
+      return buffer;
+    } catch (error) {
+      lastError = error;
+      if (error && error.code === 'update-checksum') throw error;
+    }
+  }
+  const error = new Error(lastError ? String(lastError.message ?? lastError) : 'No download URL is available for this release.');
+  error.code = 'update-download';
+  throw error;
+}
+
+async function fileMatchesSha256(filePath, expected) {
+  try {
+    const data = await readFile(filePath);
+    return sha256Hex(data) === expected;
+  } catch {
+    return false;
+  }
+}
+
+async function writeFileAtomic(target, data) {
+  await mkdir(path.dirname(target), { recursive: true });
+  const temp = `${target}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    await writeFile(temp, data);
+    await rename(temp, target);
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+function failureFrom(error, fallbackCode) {
+  const code = error && typeof error.code === 'string' && ['update-checksum', 'update-download', 'unsupported-arch'].includes(error.code)
+    ? error.code
+    : fallbackCode;
+  return { ok: false, code, message: String(error?.message ?? error) };
+}
+
+/** Check official release channels and report available es.exe / Everything updates. */
+export async function checkUpdates(options = {}) {
+  const statusFn = options.status ?? getStatus;
+  const status = await statusFn({ fresh: true });
+  const refresh = options.refresh === true;
+  if (refresh) fileVersionCache = null;
+  const [esResult, catalogResult, currentResult] = await Promise.allSettled([
+    getLatestEsRelease({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now }),
+    getEverythingCatalog({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now }),
+    readInstalledEverythingVersion(status, { run: options.run, env: options.env, exists: options.exists, now: options.now, preferFileVersion: Boolean(status && status.exePath) }),
+  ]);
+  const errors = [];
+  const es = {
+    currentVersion: status.esVersion ?? null,
+    latestVersion: null,
+    updateAvailable: false,
+    source: status.esSource ?? null,
+    assetName: null,
+    size: null,
+    error: null,
+  };
+  if (esResult.status === 'fulfilled') {
+    const latest = esResult.value;
+    es.latestVersion = latest.version;
+    es.assetName = latest.assetName;
+    es.size = latest.size;
+    es.updateAvailable = Boolean(latest.version && (!es.currentVersion || compareVersions(latest.version, es.currentVersion) > 0));
+  } else {
+    es.error = String(esResult.reason?.message ?? esResult.reason);
+    errors.push('es: ' + es.error);
+  }
+  const currentVersion = currentResult.status === 'fulfilled'
+    ? currentResult.value
+    : (status.everythingVersion ?? null);
+  const everything = { currentVersion: currentVersion ?? null, stable: null, beta: null, error: null };
+  if (catalogResult.status === 'fulfilled') {
+    for (const channel of ['stable', 'beta']) {
+      const release = catalogResult.value?.[channel];
+      if (!release) continue;
+      everything[channel] = {
+        version: release.version,
+        fileName: release.fileName,
+        url: release.url,
+        sha256: release.sha256 ?? null,
+        updateAvailable: Boolean(release.version && (!everything.currentVersion || compareVersions(release.version, everything.currentVersion) > 0)),
+      };
+    }
+  } else {
+    everything.error = String(catalogResult.reason?.message ?? catalogResult.reason);
+    errors.push('everything: ' + everything.error);
+  }
+  const now = options.now ?? Date.now;
+  return { ok: true, checkedAt: new Date(now()).toISOString(), es, everything, errors };
+}
+
+/** Download, verify and install a newer official es.exe into the managed app-data location. */
+export async function updateEs(deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const statusFn = deps.status ?? getStatus;
+  const status = await statusFn({ fresh: true });
+  if (platform !== 'win32') {
+    return { ok: false, code: 'unsupported', message: 'es.exe can only be updated on Windows.', status };
+  }
+  if (status.esSource === 'env') {
+    return { ok: false, code: 'env-override', message: 'EVERYTHING_ES_PATH is set; the managed es.exe update would not be used.', status };
+  }
+  const managed = deps.managedPath ?? managedEsPath(deps.env ?? process.env);
+  if (!managed) {
+    return { ok: false, code: 'unsupported', message: 'No local app-data directory is available for es.exe updates.', status };
+  }
+  let latest;
+  try {
+    latest = await getLatestEsRelease({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch });
+  } catch (error) {
+    return { ...failureFrom(error, 'release-unavailable'), status };
+  }
+  if (status.esVersion && compareVersions(latest.version, status.esVersion) <= 0) {
+    return { ok: true, alreadyLatest: true, version: status.esVersion, status };
+  }
+  return withBusy('update-es', async () => {
+    const tempPath = `${managed}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    try {
+      const archive = await downloadReleaseBuffer(latest, {
+        fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: ES_ARCHIVE_MAX_BYTES,
+      });
+      let executable;
+      try {
+        executable = extractZipEntry(archive, 'es.exe');
+      } catch (error) {
+        return { ok: false, code: 'update-es-failed', message: 'Could not extract es.exe from the release archive: ' + String(error?.message ?? error), status };
+      }
+      if (executable.length < 1024 || executable[0] !== 0x4d || executable[1] !== 0x5a) {
+        return { ok: false, code: 'update-es-failed', message: 'The downloaded es.exe is not a valid Windows executable.', status };
+      }
+      await mkdir(path.dirname(managed), { recursive: true });
+      await writeFile(tempPath, executable);
+      const versionResult = await (deps.run ?? runCommand)(tempPath, ['-version'], { timeoutMs: 8000 });
+      const reported = versionResult.ok ? firstLine(versionResult.stdout) : null;
+      if (!reported || compareVersions(reported, latest.version) !== 0) {
+        await rm(tempPath, { force: true }).catch(() => {});
+        return {
+          ok: false, code: 'update-es-failed',
+          message: `The downloaded es.exe reported ${reported ?? 'no version'}, expected ${latest.version}.`, status,
+        };
+      }
+      await rename(tempPath, managed);
+      fileVersionCache = null;
+      const after = await statusFn({ fresh: true });
+      return { ok: true, version: latest.version, path: managed, status: after };
+    } catch (error) {
+      await rm(tempPath, { force: true }).catch(() => {});
+      const failure = failureFrom(error, 'update-es-failed');
+      let after;
+      try { after = await statusFn({ fresh: true }); } catch { after = undefined; }
+      return { ...failure, status: after };
+    }
+  });
+}
+
+/** Remove the managed es.exe so both Host and MCP fall back to the bundled copy. */
+export async function resetEs(deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const statusFn = deps.status ?? getStatus;
+  if (platform !== 'win32') {
+    return { ok: false, code: 'unsupported', message: 'es.exe can only be reset on Windows.', status: await statusFn({ fresh: true }) };
+  }
+  const managed = deps.managedPath ?? managedEsPath(deps.env ?? process.env);
+  return withBusy('reset-es', async () => {
+    if (managed) await rm(managed, { force: true });
+    return { ok: true, status: await statusFn({ fresh: true }) };
+  });
+}
+
+/** Update Everything to the latest stable (winget first, installer fallback) or beta installer. */
+export async function updateEverything(deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const statusFn = deps.status ?? getStatus;
+  let status = await statusFn({ fresh: true });
+  const channel = deps.channel === 'stable' || deps.channel === 'beta' ? deps.channel : null;
+  if (!channel) return { ok: false, code: 'invalid-channel', message: 'channel must be stable or beta.', status };
+  if (platform !== 'win32') {
+    return { ok: false, code: 'unsupported', message: 'Everything can only be updated on Windows.', status };
+  }
+  let catalog;
+  try {
+    catalog = await getEverythingCatalog({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch });
+  } catch (error) {
+    return { ...failureFrom(error, 'release-unavailable'), status };
+  }
+  const target = catalog?.[channel];
+  if (!target) {
+    return { ok: false, code: 'release-unavailable', message: `No ${channel} installer is available for this architecture.`, status };
+  }
+  const current = await readInstalledEverythingVersion(status, { run: deps.run, env: deps.env, exists: deps.exists });
+  if (current && compareVersions(target.version, current) <= 0) {
+    return { ok: true, alreadyLatest: true, version: current, channel, status };
+  }
+  return withBusy('update-everything', async () => {
+    let wingetOutput = '';
+    let wingetExitCode = null;
+    if (channel === 'stable' && deps.method !== 'installer' && status.wingetPath) {
+      const outcome = await runWingetCompat(
+        deps.run ?? runCommand, status.wingetPath, WINGET_UPGRADE_BASE_ARGS, WINGET_INSTALL_OPTIONAL_FLAGS, { timeoutMs: 300000 },
+      );
+      wingetOutput = cleanOutput(`${outcome.stdout ?? ''}\n${outcome.stderr ?? ''}`).slice(-3000);
+      wingetExitCode = outcome.code ?? null;
+      if (outcome.ok) {
+        fileVersionCache = null;
+        const after = await statusFn({ fresh: true });
+        const installed = await readInstalledEverythingVersion(after, { run: deps.run, env: deps.env, exists: deps.exists, preferFileVersion: true });
+        if (installed && compareVersions(installed, target.version) >= 0) {
+          return {
+            ok: true, method: 'winget', version: installed, channel, status: after,
+            output: wingetOutput, exitCode: wingetExitCode,
+          };
+        }
+        status = after;
+      }
+    }
+    if (!target.sha256) {
+      return {
+        ok: false, code: 'update-checksum',
+        message: 'The official SHA-256 checksum for this installer is unavailable; refusing to launch it.',
+        status, output: wingetOutput, exitCode: wingetExitCode,
+      };
+    }
+    try {
+      const downloadDir = deps.downloadDir ?? await resolveDownloadDir({ env: deps.env, platform, run: deps.run ?? runCommand, exists: deps.exists });
+      const updateDir = path.join(downloadDir, 'Updates');
+      const targetPath = path.join(updateDir, target.fileName);
+      if (!(await fileMatchesSha256(targetPath, target.sha256))) {
+        let buffer;
+        try {
+          buffer = await downloadBuffer(target.url, {
+            fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: EVERYTHING_INSTALLER_MAX_BYTES,
+          });
+        } catch (error) {
+          return { ...failureFrom(error, 'update-download'), status, output: wingetOutput, exitCode: wingetExitCode };
+        }
+        const actual = sha256Hex(buffer);
+        if (actual !== target.sha256) {
+          return {
+            ok: false, code: 'update-checksum',
+            message: `SHA-256 mismatch for ${target.fileName}: expected ${target.sha256}, got ${actual}.`,
+            status, output: wingetOutput, exitCode: wingetExitCode,
+          };
+        }
+        await writeFileAtomic(targetPath, buffer);
+      }
+      const launch = deps.launch ?? launchDetached;
+      const launched = await launch(targetPath);
+      if (!launched || !launched.ok) {
+        return {
+          ok: false, code: 'update-everything-failed',
+          message: `Could not start the installer: ${launched?.message ?? 'unknown error'}`,
+          status, output: wingetOutput, exitCode: wingetExitCode,
+        };
+      }
+      let after;
+      try { after = await statusFn({ fresh: true }); } catch { after = status; }
+      return {
+        ok: true, launched: true, method: 'installer', version: target.version, channel,
+        path: targetPath, downloadDir: updateDir, status: after,
+      };
+    } catch (error) {
+      return { ...failureFrom(error, 'update-everything-failed'), status, output: wingetOutput, exitCode: wingetExitCode };
+    }
+  });
+}
+export async function handleAction(action, payload = {}, options = {}) {
   if (action === 'status') return getStatus();
   if (action === 'install') return installEverything();
   if (action === 'download') return downloadEverything();
   if (action === 'start') return startEverything();
+  if (action === 'updates') return checkUpdates({ refresh: options.local === true && payload?.refresh === true });
+  if (action === 'update-es') return updateEs();
+  if (action === 'reset-es') return resetEs();
+  if (action === 'update-everything') return updateEverything({ channel: payload?.channel });
   return { ok: false, code: 'invalid-action', message: 'Unknown action.' };
 }
 
@@ -639,11 +990,11 @@ export function createActionHandler() {
         return;
       }
       const local = isLocalRequest(req);
-      if (action !== 'status' && !local) {
+      if (action !== 'status' && action !== 'updates' && !local) {
         send(403, { ok: false, code: 'local-only', message: 'This action is only available from the local machine.' });
         return;
       }
-      let result = await handleAction(action);
+      let result = await handleAction(action, payload, { local });
       if (action === 'status') result = { ...(local ? result : redactStatus(result)), local };
       send(200, result);
     } catch (error) {

@@ -37,7 +37,7 @@ Whole-disk lookup · paths and metadata · native Everything syntax · no direct
 | 🧠 **Built for agents** | Six focused MCP tools that keep Everything's full query syntax; results carry trustworthy counts, whole-row truncation and a resumable `offset`. |
 | 🛡️ **Trustworthy results with guardrails** | Distinguishes “no matches / empty index / offset past the end”; `show` and `cli` refuse install, uninstall, service, admin and USN-journal switches. |
 | 🪟 **Works out of the box** | Zero npm runtime dependencies; the MCP server runs on DSH's own Node runtime; `es.exe` is bundled; non-Windows platforms skip the bundle entirely. |
-| 🧩 **Built-in environment helper** | The “Everything environment” card appears directly on the **Plugins → Everything search → Settings tab**, as well as in **DSH Settings** and on the `everything-ui` component row's Configure page: status, one-click install/download through winget (falling back to the official download page when winget is missing; copying the winget install command is offered when Everything is missing and winget is available), one-click start, and links to the official site and download page. These actions work only on the machine running DSH. |
+| 🧩 **Built-in environment helper** | The “Everything environment” card appears directly on the **Plugins → Everything search → Settings tab**, as well as in **DSH Settings** and on the `everything-ui` component row's Configure page: status, one-click install/download through winget (falling back to the official download page when winget is missing; copying the winget install command is offered when Everything is missing and winget is available), one-click start, and links to the official site and download page. It also checks official sources and updates **es.exe** and **Everything** (1.4 stable / 1.5 Beta, with SHA-256 verification for downloaded installers). These actions work only on the machine running DSH. |
 
 ## 🧰 Tools
 
@@ -74,7 +74,7 @@ flowchart LR
 - **GitHub only**: install through `github:XueyuanPang-Google/dsh-everything-mcp` or a local clone.
 - **Not on npm**: `package.json` is `private: true`, so `npm publish` is refused; `publishConfig.access = "public"` is only a placeholder for a possible future npm release, and there is no npm package to install today.
 - To publish to npm in the future, remove `private`, replace the `@local` scope with your own (or an unclaimed name), set up the release process, and update this README.
-- The version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.4.0**); git tags and GitHub Releases exist from `v1.3.0` onward, but no npm package has been published yet.
+- The version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.5.0**); git tags and GitHub Releases exist from `v1.3.0` onward, but no npm package has been published yet.
 
 ### Requirements
 
@@ -108,7 +108,16 @@ The profile links to that folder with `link:`, so do not delete or move it after
 - When installed through the **unpinned** address `github:XueyuanPang-Google/dsh-everything-mcp`, DSH does not treat it as an updatable Git version (only registry installs or Git specs pinned to a full 40-character commit are covered by the plugin page's update flow and `update` flag). **The plugin page therefore offers no version-update or one-click upgrade entry.**
 - **How to upgrade**: remove the old bundle in **Plugins**, then add the repository address again. `serverName` stays `everything`, so tool names in existing sessions stay the same.
 - For reproducible installs you can pin a full commit: `github:XueyuanPang-Google/dsh-everything-mcp#<40-character commit SHA>`. This repository is not listed in any plugin index, so day-to-day upgrades should still use remove-and-re-add (or `git pull` for a local clone, then disable/enable).
-- The current version is 1.4.0; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
+- The current version is 1.5.0; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
+
+### Updating Everything and es.exe
+
+Once Everything is installed, the card shows an **Updates** section that checks and updates both components:
+
+- **es.exe**: downloads and verifies the latest GitHub `voidtools/ES` release. The updated `es.exe` is stored at `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe` (the Host and MCP server prefer it automatically) without modifying files inside the plugin package, so it survives reinstalling the plugin. Use **Restore bundled es.exe** to roll back; if `EVERYTHING_ES_PATH` is set, that path always wins and the card will not override it.
+- **Everything**: each check reads the official downloads page and dynamically shows the latest 1.4 stable and 1.5 Beta releases, independent of plugin releases. Stable updates go through `winget upgrade` first and fall back to the official installer when winget is missing or the upgrade did not take effect; 1.5 Beta uses the official installer. Installers are saved in the `Updates` subfolder of the download directory, verified against the official SHA-256 checksum, and then launched for the Windows UAC prompt.
+- Update checks only use public official sources (GitHub Releases and voidtools.com), require no login, and do not depend on new releases of this plugin. Even if the plugin is no longer maintained, you can keep getting the latest official `es.exe` and Everything.
+- Updates are local-only and require network access; when offline the card shows error details and keeps the official website / download page links.
 
 ### Where the “Everything environment” card lives
 

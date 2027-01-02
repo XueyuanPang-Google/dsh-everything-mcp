@@ -9,6 +9,7 @@ const required = [
   'package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'README.en.md',
   'CHANGELOG.md', 'SECURITY.md', 'cordis.patch.yml', 'index.js', 'client.js', 'icon.svg',
   'lib/everything-paths.mjs', 'lib/system-tool.mjs', 'lib/text.mjs',
+  'lib/versions.mjs', 'lib/zip.mjs', 'lib/update-sources.mjs',
   'locale/en.json', 'locale/zh.json', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/INSTALL.md',
   'docs/preview.svg', 'docs/preview.zh.svg', 'assets/hero.svg', 'server/mcp-server.mjs',
   'server/bin/es.exe', 'skills/everything/SKILL.md', 'skills/everything/references/everything-cli.md',

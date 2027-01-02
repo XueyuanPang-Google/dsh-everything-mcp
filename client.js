@@ -537,6 +537,345 @@ window.__ModuleLoader__.load({
 
     // Keep every locale DSH ships; missing keys (here or in future locales) fall back to English through the locale service.
     const dict = { zh, en, ja, es, fr, de, ru, pt };
+    const UPDATE_STRINGS = {
+      zh: {
+        updatesTitle: '版本更新',
+        updatesDesc: '从官方来源检查并更新 es.exe 与 Everything（稳定版 1.4 / 测试版 1.5）。',
+        checkUpdates: '检查更新',
+        checkingUpdates: '正在检查更新…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: '当前：{version}',
+        latestVersion: '最新：{version}',
+        versionUnknown: '版本未知',
+        esSourceBundled: '插件内置',
+        esSourceManaged: '已更新的托管副本',
+        esSourceEnv: '由 EVERYTHING_ES_PATH 指定',
+        esUpdateAvailable: '可更新到 {version}',
+        upToDate: '已是最新',
+        updateEs: '更新 es.exe',
+        updatingEs: '正在更新 es.exe…',
+        resetEs: '恢复内置 es.exe',
+        resettingEs: '正在恢复内置 es.exe…',
+        resetEsConfirm: '将删除已下载的 es.exe 托管副本，恢复使用插件内置版本。继续吗？',
+        confirmReset: '确认恢复',
+        stableChannel: '稳定版 1.4',
+        betaChannel: '测试版 1.5',
+        updateToVersion: '更新到 {version}',
+        updatingEverything: '正在更新 Everything…',
+        confirmUpdateEverything: '将 Everything 更新到 {version}（{channel}）。可能弹出 UAC 提示或打开安装程序，Everything 可能重启。继续吗？',
+        confirmUpdate: '确认更新',
+        updatesFailed: '检查更新失败。',
+        updatesUnavailable: '尚未获取到更新信息，可稍后重试或打开官网下载页手动更新。',
+        updateEsDone: 'es.exe 已更新到 {version}。',
+        resetEsDone: '已恢复使用内置 es.exe。',
+        everythingUpdateDone: 'Everything 已更新到 {version}。',
+        everythingInstallerLaunched: '已启动 Everything {version} 安装程序，请按提示完成安装。',
+        upToDateDone: '已是最新版本。',
+        errUpdateChecksum: '更新文件校验失败，已取消更新。',
+        errUpdateDownload: '无法下载更新文件，请检查网络后重试。',
+        errUpdateRelease: '无法获取最新版本信息，请稍后重试或打开官网下载页。',
+        errUpdateEs: 'es.exe 更新失败，已保留原版本。请展开技术详情查看原因。',
+        errUpdateEverything: 'Everything 更新失败。请展开技术详情查看原因，或使用官网下载页手动更新。',
+        errEnvOverride: '当前使用 EVERYTHING_ES_PATH 指定的 es.exe，托管更新不会影响它。',
+        errUnsupportedArch: '当前系统架构暂不支持自动更新。'
+      },
+      en: {
+        updatesTitle: 'Updates',
+        updatesDesc: 'Check official sources and update es.exe and Everything (1.4 stable / 1.5 Beta).',
+        checkUpdates: 'Check for updates',
+        checkingUpdates: 'Checking for updates…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Current: {version}',
+        latestVersion: 'Latest: {version}',
+        versionUnknown: 'Version unknown',
+        esSourceBundled: 'Bundled with plugin',
+        esSourceManaged: 'Managed updated copy',
+        esSourceEnv: 'Set by EVERYTHING_ES_PATH',
+        esUpdateAvailable: 'Update to {version}',
+        upToDate: 'Up to date',
+        updateEs: 'Update es.exe',
+        updatingEs: 'Updating es.exe…',
+        resetEs: 'Restore bundled es.exe',
+        resettingEs: 'Restoring bundled es.exe…',
+        resetEsConfirm: 'This removes the downloaded managed es.exe and falls back to the bundled copy. Continue?',
+        confirmReset: 'Restore bundled',
+        stableChannel: 'Stable 1.4',
+        betaChannel: 'Beta 1.5',
+        updateToVersion: 'Update to {version}',
+        updatingEverything: 'Updating Everything…',
+        confirmUpdateEverything: 'This updates Everything to {version} ({channel}). Windows may show a UAC prompt or open the installer, and Everything may restart. Continue?',
+        confirmUpdate: 'Confirm update',
+        updatesFailed: 'Could not check for updates.',
+        updatesUnavailable: 'No update information yet. Try again later or open the official download page.',
+        updateEsDone: 'es.exe was updated to {version}.',
+        resetEsDone: 'The bundled es.exe is in use again.',
+        everythingUpdateDone: 'Everything was updated to {version}.',
+        everythingInstallerLaunched: 'The Everything {version} installer was launched. Follow its prompts to finish.',
+        upToDateDone: 'Everything is already up to date.',
+        errUpdateChecksum: 'The update file failed verification, so the update was cancelled.',
+        errUpdateDownload: 'Could not download the update file. Check your network and try again.',
+        errUpdateRelease: 'Could not fetch the latest version information. Try again later or open the official download page.',
+        errUpdateEs: 'Could not update es.exe; the previous version was kept. Open the technical details for the cause.',
+        errUpdateEverything: 'Could not update Everything. Open the technical details for the cause, or use the official download page.',
+        errEnvOverride: 'es.exe is set by EVERYTHING_ES_PATH, so the managed update would not affect it.',
+        errUnsupportedArch: 'Automatic updates are not available for this CPU architecture.'
+      },
+      ja: {
+        updatesTitle: 'アップデート',
+        updatesDesc: '公式ソースから es.exe と Everything（安定版 1.4 / ベータ版 1.5）の更新を確認します。',
+        checkUpdates: '更新を確認',
+        checkingUpdates: '更新を確認中…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: '現在：{version}',
+        latestVersion: '最新：{version}',
+        versionUnknown: 'バージョン不明',
+        esSourceBundled: 'プラグイン同梱',
+        esSourceManaged: '更新済みの管理コピー',
+        esSourceEnv: 'EVERYTHING_ES_PATH で指定',
+        esUpdateAvailable: '{version} に更新可能',
+        upToDate: '最新です',
+        updateEs: 'es.exe を更新',
+        updatingEs: 'es.exe を更新中…',
+        resetEs: '同梱の es.exe に戻す',
+        resettingEs: '同梱の es.exe に戻しています…',
+        resetEsConfirm: 'ダウンロードした管理用 es.exe を削除し、プラグイン同梱版に戻します。続行しますか？',
+        confirmReset: '同梱版に戻す',
+        stableChannel: '安定版 1.4',
+        betaChannel: 'ベータ版 1.5',
+        updateToVersion: '{version} に更新',
+        updatingEverything: 'Everything を更新中…',
+        confirmUpdateEverything: 'Everything を {version}（{channel}）に更新します。UAC の確認やインストーラーの起動が発生し、Everything が再起動する場合があります。続行しますか？',
+        confirmUpdate: '更新を確認',
+        updatesFailed: '更新を確認できませんでした。',
+        updatesUnavailable: '更新情報はまだありません。後で再試行するか、公式ダウンロードページを開いてください。',
+        updateEsDone: 'es.exe を {version} に更新しました。',
+        resetEsDone: '同梱の es.exe に戻しました。',
+        everythingUpdateDone: 'Everything を {version} に更新しました。',
+        everythingInstallerLaunched: 'Everything {version} のインストーラーを起動しました。画面の指示に従って完了してください。',
+        upToDateDone: 'すでに最新です。',
+        errUpdateChecksum: '更新ファイルの検証に失敗したため、更新を中止しました。',
+        errUpdateDownload: '更新ファイルをダウンロードできませんでした。ネットワークを確認して再試行してください。',
+        errUpdateRelease: '最新バージョン情報を取得できませんでした。後で再試行するか、公式ダウンロードページを開いてください。',
+        errUpdateEs: 'es.exe を更新できませんでした。元のバージョンを保持しています。詳細を開いて原因を確認してください。',
+        errUpdateEverything: 'Everything を更新できませんでした。詳細を開いて原因を確認するか、公式ダウンロードページを使用してください。',
+        errEnvOverride: 'EVERYTHING_ES_PATH で指定された es.exe を使用しているため、管理コピーの更新は反映されません。',
+        errUnsupportedArch: 'この CPU アーキテクチャでは自動更新を利用できません。'
+      },
+      es: {
+        updatesTitle: 'Actualizaciones',
+        updatesDesc: 'Comprueba las fuentes oficiales y actualiza es.exe y Everything (estable 1.4 / Beta 1.5).',
+        checkUpdates: 'Buscar actualizaciones',
+        checkingUpdates: 'Buscando actualizaciones…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Actual: {version}',
+        latestVersion: 'Última: {version}',
+        versionUnknown: 'Versión desconocida',
+        esSourceBundled: 'Incluido con el plugin',
+        esSourceManaged: 'Copia gestionada actualizada',
+        esSourceEnv: 'Definido por EVERYTHING_ES_PATH',
+        esUpdateAvailable: 'Actualizar a {version}',
+        upToDate: 'Al día',
+        updateEs: 'Actualizar es.exe',
+        updatingEs: 'Actualizando es.exe…',
+        resetEs: 'Restaurar es.exe incluido',
+        resettingEs: 'Restaurando es.exe incluido…',
+        resetEsConfirm: 'Se eliminará la copia gestionada descargada de es.exe y se usará la versión incluida con el plugin. ¿Continuar?',
+        confirmReset: 'Restaurar incluido',
+        stableChannel: 'Estable 1.4',
+        betaChannel: 'Beta 1.5',
+        updateToVersion: 'Actualizar a {version}',
+        updatingEverything: 'Actualizando Everything…',
+        confirmUpdateEverything: 'Se actualizará Everything a {version} ({channel}). Puede aparecer un aviso de UAC o abrirse el instalador, y Everything podría reiniciarse. ¿Continuar?',
+        confirmUpdate: 'Confirmar actualización',
+        updatesFailed: 'No se pudieron buscar actualizaciones.',
+        updatesUnavailable: 'Aún no hay información de actualizaciones. Inténtalo más tarde o abre la página oficial de descargas.',
+        updateEsDone: 'es.exe se actualizó a {version}.',
+        resetEsDone: 'Se volvió a usar el es.exe incluido.',
+        everythingUpdateDone: 'Everything se actualizó a {version}.',
+        everythingInstallerLaunched: 'Se inició el instalador de Everything {version}. Sigue sus instrucciones para terminar.',
+        upToDateDone: 'Ya está actualizado.',
+        errUpdateChecksum: 'El archivo de actualización no superó la verificación; se canceló la actualización.',
+        errUpdateDownload: 'No se pudo descargar el archivo de actualización. Comprueba la red e inténtalo de nuevo.',
+        errUpdateRelease: 'No se pudo obtener la última versión. Inténtalo más tarde o abre la página oficial de descargas.',
+        errUpdateEs: 'No se pudo actualizar es.exe; se conservó la versión anterior. Abre los detalles técnicos para ver la causa.',
+        errUpdateEverything: 'No se pudo actualizar Everything. Abre los detalles técnicos o usa la página oficial de descargas.',
+        errEnvOverride: 'es.exe está definido por EVERYTHING_ES_PATH, así que la actualización gestionada no lo afectaría.',
+        errUnsupportedArch: 'Las actualizaciones automáticas no están disponibles para esta arquitectura de CPU.'
+      },
+      fr: {
+        updatesTitle: 'Mises à jour',
+        updatesDesc: 'Vérifie les sources officielles et met à jour es.exe et Everything (stable 1.4 / bêta 1.5).',
+        checkUpdates: 'Vérifier les mises à jour',
+        checkingUpdates: 'Vérification des mises à jour…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Actuelle : {version}',
+        latestVersion: 'Dernière : {version}',
+        versionUnknown: 'Version inconnue',
+        esSourceBundled: 'Fourni avec le plugin',
+        esSourceManaged: 'Copie gérée mise à jour',
+        esSourceEnv: 'Défini par EVERYTHING_ES_PATH',
+        esUpdateAvailable: 'Mettre à jour vers {version}',
+        upToDate: 'À jour',
+        updateEs: 'Mettre à jour es.exe',
+        updatingEs: 'Mise à jour de es.exe…',
+        resetEs: 'Rétablir es.exe fourni',
+        resettingEs: 'Rétablissement de es.exe fourni…',
+        resetEsConfirm: 'La copie gérée téléchargée de es.exe sera supprimée et la version fournie avec le plugin sera utilisée. Continuer ?',
+        confirmReset: 'Rétablir la version fournie',
+        stableChannel: 'Stable 1.4',
+        betaChannel: 'Bêta 1.5',
+        updateToVersion: 'Mettre à jour vers {version}',
+        updatingEverything: 'Mise à jour d’Everything…',
+        confirmUpdateEverything: 'Everything va être mis à jour vers {version} ({channel}). Une invite UAC peut apparaître ou l’installateur peut s’ouvrir, et Everything peut redémarrer. Continuer ?',
+        confirmUpdate: 'Confirmer la mise à jour',
+        updatesFailed: 'Impossible de vérifier les mises à jour.',
+        updatesUnavailable: 'Aucune information de mise à jour pour le moment. Réessayez plus tard ou ouvrez la page de téléchargement officielle.',
+        updateEsDone: 'es.exe a été mis à jour vers {version}.',
+        resetEsDone: 'Le es.exe fourni est de nouveau utilisé.',
+        everythingUpdateDone: 'Everything a été mis à jour vers {version}.',
+        everythingInstallerLaunched: 'L’installateur d’Everything {version} a été lancé. Suivez ses instructions pour terminer.',
+        upToDateDone: 'Tout est déjà à jour.',
+        errUpdateChecksum: 'Le fichier de mise à jour a échoué à la vérification ; la mise à jour a été annulée.',
+        errUpdateDownload: 'Impossible de télécharger le fichier de mise à jour. Vérifiez le réseau et réessayez.',
+        errUpdateRelease: 'Impossible d’obtenir la dernière version. Réessayez plus tard ou ouvrez la page de téléchargement officielle.',
+        errUpdateEs: 'Impossible de mettre à jour es.exe ; la version précédente a été conservée. Ouvrez les détails techniques pour voir la cause.',
+        errUpdateEverything: 'Impossible de mettre à jour Everything. Ouvrez les détails techniques ou utilisez la page de téléchargement officielle.',
+        errEnvOverride: 'es.exe est défini par EVERYTHING_ES_PATH ; la mise à jour gérée ne l’affecterait pas.',
+        errUnsupportedArch: 'Les mises à jour automatiques ne sont pas disponibles pour cette architecture de processeur.'
+      },
+      de: {
+        updatesTitle: 'Aktualisierungen',
+        updatesDesc: 'Prüft offizielle Quellen und aktualisiert es.exe sowie Everything (stabil 1.4 / Beta 1.5).',
+        checkUpdates: 'Nach Updates suchen',
+        checkingUpdates: 'Suche nach Updates…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Aktuell: {version}',
+        latestVersion: 'Neueste: {version}',
+        versionUnknown: 'Version unbekannt',
+        esSourceBundled: 'Mit Plugin gebündelt',
+        esSourceManaged: 'Verwaltete aktualisierte Kopie',
+        esSourceEnv: 'Durch EVERYTHING_ES_PATH festgelegt',
+        esUpdateAvailable: 'Auf {version} aktualisieren',
+        upToDate: 'Aktuell',
+        updateEs: 'es.exe aktualisieren',
+        updatingEs: 'es.exe wird aktualisiert…',
+        resetEs: 'Gebündeltes es.exe wiederherstellen',
+        resettingEs: 'Gebündeltes es.exe wird wiederhergestellt…',
+        resetEsConfirm: 'Die heruntergeladene verwaltete es.exe-Kopie wird entfernt und die mit dem Plugin gelieferte Version verwendet. Fortfahren?',
+        confirmReset: 'Gebündelte Version wiederherstellen',
+        stableChannel: 'Stabil 1.4',
+        betaChannel: 'Beta 1.5',
+        updateToVersion: 'Auf {version} aktualisieren',
+        updatingEverything: 'Everything wird aktualisiert…',
+        confirmUpdateEverything: 'Everything wird auf {version} ({channel}) aktualisiert. Möglicherweise erscheint eine UAC-Abfrage oder der Installer öffnet sich, und Everything startet neu. Fortfahren?',
+        confirmUpdate: 'Aktualisierung bestätigen',
+        updatesFailed: 'Updates konnten nicht geprüft werden.',
+        updatesUnavailable: 'Noch keine Update-Informationen. Versuche es später erneut oder öffne die offizielle Downloadseite.',
+        updateEsDone: 'es.exe wurde auf {version} aktualisiert.',
+        resetEsDone: 'Das gebündelte es.exe wird wieder verwendet.',
+        everythingUpdateDone: 'Everything wurde auf {version} aktualisiert.',
+        everythingInstallerLaunched: 'Der Everything-{version}-Installer wurde gestartet. Folge den Anweisungen, um abzuschließen.',
+        upToDateDone: 'Alles ist bereits aktuell.',
+        errUpdateChecksum: 'Die Update-Datei hat die Prüfung nicht bestanden; das Update wurde abgebrochen.',
+        errUpdateDownload: 'Die Update-Datei konnte nicht heruntergeladen werden. Prüfe das Netzwerk und versuche es erneut.',
+        errUpdateRelease: 'Die neueste Version konnte nicht abgerufen werden. Versuche es später erneut oder öffne die offizielle Downloadseite.',
+        errUpdateEs: 'es.exe konnte nicht aktualisiert werden; die vorherige Version bleibt erhalten. Öffne die technischen Details für die Ursache.',
+        errUpdateEverything: 'Everything konnte nicht aktualisiert werden. Öffne die technischen Details oder verwende die offizielle Downloadseite.',
+        errEnvOverride: 'es.exe wird durch EVERYTHING_ES_PATH festgelegt; das verwaltete Update würde nicht wirken.',
+        errUnsupportedArch: 'Automatische Updates sind für diese CPU-Architektur nicht verfügbar.'
+      },
+      ru: {
+        updatesTitle: 'Обновления',
+        updatesDesc: 'Проверяет официальные источники и обновляет es.exe и Everything (стабильная 1.4 / бета 1.5).',
+        checkUpdates: 'Проверить обновления',
+        checkingUpdates: 'Проверка обновлений…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Текущая: {version}',
+        latestVersion: 'Последняя: {version}',
+        versionUnknown: 'Версия неизвестна',
+        esSourceBundled: 'Встроена в плагин',
+        esSourceManaged: 'Обновлённая управляемая копия',
+        esSourceEnv: 'Задана через EVERYTHING_ES_PATH',
+        esUpdateAvailable: 'Обновить до {version}',
+        upToDate: 'Актуально',
+        updateEs: 'Обновить es.exe',
+        updatingEs: 'Обновление es.exe…',
+        resetEs: 'Вернуть встроенный es.exe',
+        resettingEs: 'Возврат встроенного es.exe…',
+        resetEsConfirm: 'Загруженная управляемая копия es.exe будет удалена, и плагин снова будет использовать встроенную версию. Продолжить?',
+        confirmReset: 'Вернуть встроенную',
+        stableChannel: 'Стабильная 1.4',
+        betaChannel: 'Бета 1.5',
+        updateToVersion: 'Обновить до {version}',
+        updatingEverything: 'Обновление Everything…',
+        confirmUpdateEverything: 'Everything будет обновлён до {version} ({channel}). Может появиться запрос UAC или открыться установщик, а Everything может перезапуститься. Продолжить?',
+        confirmUpdate: 'Подтвердить обновление',
+        updatesFailed: 'Не удалось проверить обновления.',
+        updatesUnavailable: 'Информации об обновлениях пока нет. Повторите позже или откройте официальную страницу загрузки.',
+        updateEsDone: 'es.exe обновлён до {version}.',
+        resetEsDone: 'Снова используется встроенный es.exe.',
+        everythingUpdateDone: 'Everything обновлён до {version}.',
+        everythingInstallerLaunched: 'Запущен установщик Everything {version}. Следуйте его инструкциям, чтобы завершить обновление.',
+        upToDateDone: 'Уже установлена последняя версия.',
+        errUpdateChecksum: 'Файл обновления не прошёл проверку, обновление отменено.',
+        errUpdateDownload: 'Не удалось загрузить файл обновления. Проверьте сеть и повторите попытку.',
+        errUpdateRelease: 'Не удалось получить информацию о последней версии. Повторите позже или откройте официальную страницу загрузки.',
+        errUpdateEs: 'Не удалось обновить es.exe; предыдущая версия сохранена. Откройте технические подробности, чтобы узнать причину.',
+        errUpdateEverything: 'Не удалось обновить Everything. Откройте технические подробности или используйте официальную страницу загрузки.',
+        errEnvOverride: 'es.exe задан через EVERYTHING_ES_PATH, поэтому управляемое обновление на него не повлияет.',
+        errUnsupportedArch: 'Автоматические обновления недоступны для этой архитектуры процессора.'
+      },
+      pt: {
+        updatesTitle: 'Atualizações',
+        updatesDesc: 'Verifica fontes oficiais e atualiza es.exe e Everything (estável 1.4 / Beta 1.5).',
+        checkUpdates: 'Verificar atualizações',
+        checkingUpdates: 'Verificando atualizações…',
+        esLabel: 'es.exe',
+        everythingLabel: 'Everything',
+        currentVersion: 'Atual: {version}',
+        latestVersion: 'Mais recente: {version}',
+        versionUnknown: 'Versão desconhecida',
+        esSourceBundled: 'Incluído no plugin',
+        esSourceManaged: 'Cópia gerenciada atualizada',
+        esSourceEnv: 'Definido por EVERYTHING_ES_PATH',
+        esUpdateAvailable: 'Atualizar para {version}',
+        upToDate: 'Atualizado',
+        updateEs: 'Atualizar es.exe',
+        updatingEs: 'Atualizando es.exe…',
+        resetEs: 'Restaurar es.exe incluído',
+        resettingEs: 'Restaurando es.exe incluído…',
+        resetEsConfirm: 'A cópia gerenciada baixada do es.exe será removida e a versão incluída no plugin será usada. Continuar?',
+        confirmReset: 'Restaurar incluído',
+        stableChannel: 'Estável 1.4',
+        betaChannel: 'Beta 1.5',
+        updateToVersion: 'Atualizar para {version}',
+        updatingEverything: 'Atualizando Everything…',
+        confirmUpdateEverything: 'O Everything será atualizado para {version} ({channel}). Pode aparecer um aviso de UAC ou abrir o instalador, e o Everything pode reiniciar. Continuar?',
+        confirmUpdate: 'Confirmar atualização',
+        updatesFailed: 'Não foi possível verificar atualizações.',
+        updatesUnavailable: 'Ainda não há informações de atualização. Tente novamente mais tarde ou abra a página oficial de downloads.',
+        updateEsDone: 'es.exe foi atualizado para {version}.',
+        resetEsDone: 'O es.exe incluído voltou a ser usado.',
+        everythingUpdateDone: 'Everything foi atualizado para {version}.',
+        everythingInstallerLaunched: 'O instalador do Everything {version} foi iniciado. Siga as instruções para concluir.',
+        upToDateDone: 'Já está atualizado.',
+        errUpdateChecksum: 'O arquivo de atualização falhou na verificação; a atualização foi cancelada.',
+        errUpdateDownload: 'Não foi possível baixar o arquivo de atualização. Verifique a rede e tente novamente.',
+        errUpdateRelease: 'Não foi possível obter a versão mais recente. Tente novamente mais tarde ou abra a página oficial de downloads.',
+        errUpdateEs: 'Não foi possível atualizar o es.exe; a versão anterior foi mantida. Abra os detalhes técnicos para ver a causa.',
+        errUpdateEverything: 'Não foi possível atualizar o Everything. Abra os detalhes técnicos ou use a página oficial de downloads.',
+        errEnvOverride: 'O es.exe é definido por EVERYTHING_ES_PATH; a atualização gerenciada não o afetaria.',
+        errUnsupportedArch: 'Atualizações automáticas não estão disponíveis para esta arquitetura de CPU.'
+      }
+    };
+    for (const [locale, entries] of Object.entries(UPDATE_STRINGS)) Object.assign(dict[locale], entries);
 
     const STYLE = [
       '.everything-ui-page { display: flex; flex-direction: column; gap: 18px; padding: 4px 0 24px; max-width: 860px; min-width: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }',
@@ -572,6 +911,19 @@ window.__ModuleLoader__.load({
       '.everything-ui-confirm { border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }',
       '.everything-ui-confirm[hidden] { display: none; }',
       '.everything-ui-confirm-text { font-size: 12.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }',
+      '.everything-ui-updates { display: flex; flex-direction: column; gap: 10px; min-width: 0; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 12px; }',
+      '.everything-ui-updates-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; min-width: 0; }',
+      '.everything-ui-updates-heading { min-width: 0; flex: 1 1 220px; }',
+      '.everything-ui-updates-title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; }',
+      '.everything-ui-updates-desc { margin: 2px 0 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }',
+      '.everything-ui-update-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-2); }',
+      '.everything-ui-update-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; min-width: 0; }',
+      '.everything-ui-update-name { font-size: 12.5px; font-weight: 600; }',
+      '.everything-ui-update-version { font: 11.5px/1.5 Consolas, SFMono-Regular, Menlo, monospace; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }',
+      '.everything-ui-update-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }',
+      '.everything-ui-update-badge { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-brand-primary); }',
+      '.everything-ui-update-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }',
+      '.everything-ui-update-error { margin: 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-state-error-primary); }',
       '.everything-ui-result { min-width: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--dsw-alias-bg-layer-2); font-size: 12.5px; line-height: 1.55; }',
       '.everything-ui-result-ok { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-border-l1)); }',
       '.everything-ui-result-err { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-border-l1)); }',
@@ -609,7 +961,15 @@ window.__ModuleLoader__.load({
       'http-error': 'errHttp',
       'invalid-response': 'errInvalidResponse',
       'verify-failed': 'errVerifyFailed',
-      'download-empty': 'errDownloadEmpty'
+      'download-empty': 'errDownloadEmpty',
+      'env-override': 'errEnvOverride',
+      'release-unavailable': 'errUpdateRelease',
+      'update-download': 'errUpdateDownload',
+      'update-checksum': 'errUpdateChecksum',
+      'update-es-failed': 'errUpdateEs',
+      'update-everything-failed': 'errUpdateEverything',
+      'unsupported-arch': 'errUnsupportedArch',
+      'invalid-channel': 'errInvalidAction'
     };
 
     let idSeed = 0;
@@ -656,13 +1016,14 @@ window.__ModuleLoader__.load({
 
     async function callAction(action, options) {
       const signal = options && options.signal;
+      const payload = options && options.payload && typeof options.payload === 'object' ? options.payload : {};
       let response;
       try {
         response = await fetch(ACTION_URL, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action }),
+          body: JSON.stringify({ ...payload, action }),
           signal
         });
       } catch (cause) {
@@ -713,6 +1074,15 @@ window.__ModuleLoader__.load({
     function describeResult(t, result) {
       if (!result) return '';
       if (result.ok) {
+        if (result.action === 'update-es') {
+          return result.alreadyLatest ? t('upToDateDone') : formatMessage(t('updateEsDone'), { version: result.version || '' });
+        }
+        if (result.action === 'reset-es') return t('resetEsDone');
+        if (result.action === 'update-everything') {
+          if (result.alreadyLatest) return t('upToDateDone');
+          if (result.launched) return formatMessage(t('everythingInstallerLaunched'), { version: result.version || '' });
+          return formatMessage(t('everythingUpdateDone'), { version: result.version || '' });
+        }
         if (result.action === 'install') return result.alreadyInstalled ? t('alreadyInstalled') : t('installDone');
         if (result.action === 'download') return t('downloadDone');
         if (result.action === 'start') return t('startDone');
@@ -735,6 +1105,9 @@ window.__ModuleLoader__.load({
       if (result.code) lines.push('code: ' + result.code);
       if (result.exitCode !== undefined && result.exitCode !== null) lines.push('exitCode: ' + result.exitCode);
       if (result.message) lines.push('message: ' + String(result.message));
+      if (result.version) lines.push('version: ' + String(result.version));
+      if (result.method) lines.push('method: ' + String(result.method));
+      if (result.path) lines.push('path: ' + String(result.path));
       if (result.output) lines.push(String(result.output));
       return lines;
     }
@@ -790,8 +1163,12 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null);
       const [pending, setPending] = useState(null);
       const [result, setResult] = useState(null);
+      const [updateInfo, setUpdateInfo] = useState(null);
+      const [updateLoading, setUpdateLoading] = useState(false);
+      const [updateError, setUpdateError] = useState(null);
       const alive = useRef(true);
       const requestSeq = useRef(0);
+      const updateSeq = useRef(0);
       const abortRef = useRef(null);
       const actionLock = useRef(false);
       const loadingRef = useRef(true);
@@ -852,13 +1229,39 @@ window.__ModuleLoader__.load({
         return () => {
           alive.current = false;
           requestSeq.current += 1;
+          updateSeq.current += 1;
           abortInFlight();
         };
       }, []);
 
       useEffect(() => { void refresh(); }, [refresh]);
 
-      const run = useCallback(async (action) => {
+      const checkUpdates = useCallback(async (options) => {
+        if (!alive.current) return;
+        const requestId = ++updateSeq.current;
+        setUpdateLoading(true);
+        setUpdateError(null);
+        try {
+          const answer = await callAction('updates', options && options.refresh ? { payload: { refresh: true } } : {});
+          if (!alive.current || requestId !== updateSeq.current) return;
+          setUpdateInfo(answer);
+        } catch (caught) {
+          if (!alive.current || requestId !== updateSeq.current) return;
+          if (caught && (caught.name === 'AbortError' || caught.code === 'aborted')) return;
+          setUpdateError(caught);
+        } finally {
+          if (alive.current && requestId === updateSeq.current) setUpdateLoading(false);
+        }
+      }, []);
+
+      // Check once when the card learns that Everything is installed (and after update actions).
+      useEffect(() => {
+        if (!status || status.platform !== 'win32' || !status.installed) return;
+        if (updateInfo || updateLoading || updateError) return;
+        void checkUpdates();
+      }, [status, updateInfo, updateLoading, updateError, checkUpdates]);
+
+      const run = useCallback(async (action, payload) => {
         if (!alive.current) return;
         if (actionLock.current) return;
         actionLock.current = true;
@@ -872,7 +1275,7 @@ window.__ModuleLoader__.load({
         statusErrorRef.current = null;
         setError(null);
         try {
-          const answer = await callAction(action);
+          const answer = await callAction(action, payload ? { payload } : {});
           if (!alive.current) return;
           setResult({ ...answer, action });
           if (answer && answer.status && typeof answer.status === 'object') {
@@ -881,6 +1284,10 @@ window.__ModuleLoader__.load({
             setLoading(false);
           } else {
             await refresh();
+          }
+          const installerLaunched = action === 'update-everything' && answer && answer.launched;
+          if (action === 'update-es' || action === 'reset-es' || (action === 'update-everything' && !installerLaunched)) {
+            void checkUpdates();
           }
         } catch (caught) {
           if (alive.current) {
@@ -891,7 +1298,7 @@ window.__ModuleLoader__.load({
           actionLock.current = false;
           if (alive.current) setPending(null);
         }
-      }, [refresh]);
+      }, [refresh, checkUpdates]);
 
       const shouldPoll = Boolean(status && status.platform === 'win32' && status.local !== false && !status.running);
 
@@ -918,11 +1325,11 @@ window.__ModuleLoader__.load({
         };
       }, [shouldPoll, refresh]);
 
-      return { status, loading, error, pending, result, refresh, run };
+      return { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates };
     }
 
     function EverythingCard({ t, controller }) {
-      const { status, loading, error, pending, result, refresh, run } = controller;
+      const { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates } = controller;
       const [confirming, setConfirming] = useState(null);
       const [copyState, setCopyState] = useState('idle');
       const baseId = useStableId('everything-ui-panel');
@@ -934,13 +1341,23 @@ window.__ModuleLoader__.load({
       const confirmBtnRef = useRef(null);
       const statusTitleRef = useRef(null);
       const restoreFocusRef = useRef(false);
+      const returnFocusRef = useRef(null);
       const copyTimerRef = useRef(null);
       const mountedRef = useRef(true);
       const pendingBeforeRef = useRef(null);
 
       const busy = pending !== null;
       const canInstall = Boolean(status && status.platform === 'win32' && status.local !== false && status.wingetAvailable && !status.installed);
-      const confirmOpen = confirming === 'install' && canInstall;
+      const confirmKind = confirming && typeof confirming === 'object' ? confirming.kind : confirming;
+      const confirmOpen = Boolean(confirming) && (confirmKind !== 'install' || canInstall);
+      const isLocal = Boolean(status && status.local !== false);
+      const esCurrent = (updateInfo && updateInfo.es && updateInfo.es.currentVersion) || (status && status.esVersion) || null;
+      const esLatest = updateInfo && updateInfo.es ? updateInfo.es.latestVersion : null;
+      const esUpdateAvailable = Boolean(updateInfo && updateInfo.es && updateInfo.es.updateAvailable);
+      const esSource = (status && status.esSource) || (updateInfo && updateInfo.es && updateInfo.es.source) || 'bundled';
+      const everythingCurrent = (updateInfo && updateInfo.everything && updateInfo.everything.currentVersion) || (status && status.everythingVersion) || null;
+      const stableRelease = updateInfo && updateInfo.everything ? updateInfo.everything.stable : null;
+      const betaRelease = updateInfo && updateInfo.everything ? updateInfo.everything.beta : null;
 
       let tone = 'idle';
       let title = t('checking');
@@ -979,8 +1396,9 @@ window.__ModuleLoader__.load({
         }
         if (restoreFocusRef.current) {
           restoreFocusRef.current = false;
-          const installButton = installBtnRef.current;
-          if (installButton && typeof installButton.focus === 'function') installButton.focus();
+          const target = returnFocusRef.current || installBtnRef.current;
+          returnFocusRef.current = null;
+          if (target && typeof target.focus === 'function') target.focus();
         }
       }, [confirmOpen]);
 
@@ -994,7 +1412,8 @@ window.__ModuleLoader__.load({
           const active = typeof document !== 'undefined' ? document.activeElement : null;
           const panel = confirmPanelRef.current;
           const withinPanel = Boolean(panel && active && ((typeof panel.contains === 'function' && panel.contains(active)) || panel === active));
-          const onTrigger = Boolean(installBtnRef.current && active === installBtnRef.current);
+          const onTrigger = Boolean((returnFocusRef.current && active === returnFocusRef.current)
+            || (confirmKind === 'install' && installBtnRef.current && active === installBtnRef.current));
           if (!withinPanel && !onTrigger) return;
           if (typeof event.preventDefault === 'function') event.preventDefault();
           if (typeof event.stopPropagation === 'function') event.stopPropagation();
@@ -1040,16 +1459,29 @@ window.__ModuleLoader__.load({
         })();
       }, []);
 
+      const openConfirm = (value) => {
+        if (busy) return;
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        // The install trigger is restored through installBtnRef so the latest render's element is used.
+        returnFocusRef.current = value && value.kind === 'install'
+          ? null
+          : (active && active !== document.body ? active : installBtnRef.current);
+        setConfirming(value);
+      };
+
       const handleInstallClick = () => {
         if (busy) return;
-        if (confirmOpen) { closeConfirm(true); return; }
-        setConfirming('install');
+        if (confirmOpen && confirmKind === 'install') { closeConfirm(true); return; }
+        openConfirm({ kind: 'install' });
       };
 
       const handleConfirmClick = () => {
-        if (busy) return;
+        if (busy || !confirming) return;
+        const current = confirming;
         closeConfirm(true);
-        void run('install');
+        if (current.kind === 'install') void run('install');
+        else if (current.kind === 'update-everything') void run('update-everything', { channel: current.channel });
+        else if (current.kind === 'reset-es') void run('reset-es');
       };
 
       const handleConfirmKeyDown = (event) => {
@@ -1063,6 +1495,9 @@ window.__ModuleLoader__.load({
       if (pending === 'install') progressText = t('installing');
       else if (pending === 'download') progressText = t('downloading');
       else if (pending === 'start') progressText = t('starting');
+      else if (pending === 'update-es') progressText = t('updatingEs');
+      else if (pending === 'reset-es') progressText = t('resettingEs');
+      else if (pending === 'update-everything') progressText = t('updatingEverything');
       else if (loading && status) progressText = t('checking');
       else if (copyState === 'copied') progressText = t('copied');
       else if (copyState === 'failed') progressText = t('copyFailed');
@@ -1086,7 +1521,7 @@ window.__ModuleLoader__.load({
       }, loading ? t('checking') : t('recheck'));
       const installButton = () => h('button', {
         key: 'install', ref: installBtnRef, type: 'button', className: 'everything-ui-btn everything-ui-btn-primary',
-        'aria-expanded': confirmOpen ? 'true' : 'false',
+        'aria-expanded': confirmOpen && confirmKind === 'install' ? 'true' : 'false',
         'aria-controls': confirmPanelId,
         'aria-disabled': busy ? 'true' : undefined,
         onClick: handleInstallClick
@@ -1139,6 +1574,95 @@ window.__ModuleLoader__.load({
         if (!downloadIsPrimary) actions.push(linkButton('download-page', downloadPage, t('openDownload'), false));
       }
 
+      let updatesNode = null;
+      if (status && status.platform === 'win32' && status.installed) {
+        const updateErrorDetails = updateError ? detailsNode(t, collectErrorDetails(updateError), 'update-error-details') : null;
+        const esErrorDetails = updateInfo && updateInfo.es && updateInfo.es.error
+          ? detailsNode(t, ['es: ' + updateInfo.es.error], 'es-update-details') : null;
+        const everythingErrorDetails = updateInfo && updateInfo.everything && updateInfo.everything.error
+          ? detailsNode(t, ['everything: ' + updateInfo.everything.error], 'everything-update-details') : null;
+        const sourceLabel = esSource === 'env' ? t('esSourceEnv') : esSource === 'managed' ? t('esSourceManaged') : t('esSourceBundled');
+        const esButtons = [];
+        if (isLocal && esSource !== 'env' && esLatest && (!esCurrent || esUpdateAvailable)) {
+          esButtons.push(h('button', {
+            key: 'update-es', type: 'button', className: 'everything-ui-btn everything-ui-btn-primary',
+            disabled: busy || updateLoading,
+            onClick: () => { if (!busy) void run('update-es'); }
+          }, pending === 'update-es' ? t('updatingEs') : t('updateEs')));
+        }
+        if (isLocal && esSource === 'managed') {
+          esButtons.push(h('button', {
+            key: 'reset-es', type: 'button', className: 'everything-ui-btn',
+            disabled: busy || updateLoading,
+            onClick: () => openConfirm({ kind: 'reset-es' })
+          }, pending === 'reset-es' ? t('resettingEs') : t('resetEs')));
+        }
+        const esBadge = esLatest
+          ? (esUpdateAvailable ? formatMessage(t('esUpdateAvailable'), { version: esLatest }) : (esCurrent ? t('upToDate') : ''))
+          : (updateLoading ? t('checkingUpdates') : '');
+        const channelNode = (key, release) => {
+          if (!release) return null;
+          const label = key === 'stable' ? t('stableChannel') : t('betaChannel');
+          const updateLabel = formatMessage(t('updateToVersion'), { version: release.version });
+          let control;
+          if (release.updateAvailable && isLocal) {
+            const working = pending === 'update-everything' && confirming && confirming.kind === 'update-everything' && confirming.channel === key;
+            control = h('button', {
+              key: 'action-' + key, type: 'button', className: 'everything-ui-btn', disabled: busy || updateLoading,
+              onClick: () => openConfirm({ kind: 'update-everything', channel: key, version: release.version })
+            }, working ? t('updatingEverything') : updateLabel);
+          } else {
+            control = h('span', { key: 'status-' + key, className: 'everything-ui-update-badge' }, release.updateAvailable ? updateLabel : t('upToDate'));
+          }
+          return h('div', { key: 'channel-' + key, className: 'everything-ui-update-line' },
+            h('span', null, label + ' · ' + release.version),
+            control
+          );
+        };
+        const channelNodes = [channelNode('stable', stableRelease), channelNode('beta', betaRelease)].filter(Boolean);
+        const updateRows = [
+          h('div', { key: 'es', className: 'everything-ui-update-row' },
+            h('div', { className: 'everything-ui-update-head' },
+              h('span', { className: 'everything-ui-update-name' }, t('esLabel')),
+              h('span', { className: 'everything-ui-update-version' }, esCurrent ? formatMessage(t('currentVersion'), { version: esCurrent }) : t('versionUnknown'))
+            ),
+            h('div', { className: 'everything-ui-update-line' },
+              h('span', null, esLatest ? formatMessage(t('latestVersion'), { version: esLatest }) : (updateLoading ? t('checkingUpdates') : t('versionUnknown'))),
+              esBadge ? h('span', { className: 'everything-ui-update-badge' }, esBadge) : null
+            ),
+            h('div', { className: 'everything-ui-update-line' }, h('span', null, sourceLabel)),
+            esButtons.length > 0 ? h('div', { className: 'everything-ui-update-actions' }, esButtons) : null,
+            esErrorDetails
+          ),
+          h('div', { key: 'everything', className: 'everything-ui-update-row' },
+            h('div', { className: 'everything-ui-update-head' },
+              h('span', { className: 'everything-ui-update-name' }, t('everythingLabel')),
+              h('span', { className: 'everything-ui-update-version' }, everythingCurrent ? formatMessage(t('currentVersion'), { version: everythingCurrent }) : t('versionUnknown'))
+            ),
+            channelNodes,
+            everythingErrorDetails
+          )
+        ];
+        updatesNode = h('div', { className: 'everything-ui-updates' },
+          h('div', { className: 'everything-ui-updates-head' },
+            h('div', { className: 'everything-ui-updates-heading' },
+              h('h5', { className: 'everything-ui-updates-title' }, t('updatesTitle')),
+              h('p', { className: 'everything-ui-updates-desc' }, t('updatesDesc'))
+            ),
+            h('button', {
+              key: 'check-updates', type: 'button', className: 'everything-ui-btn', disabled: busy || updateLoading,
+              onClick: () => { void checkUpdates({ refresh: true }); }
+            }, updateLoading ? t('checkingUpdates') : t('checkUpdates'))
+          ),
+          updateRows,
+          !updateInfo && !updateLoading && !updateError ? h('p', { className: 'everything-ui-update-error' }, t('updatesUnavailable')) : null,
+          updateError ? h('div', { key: 'update-error', className: 'everything-ui-update-error' },
+            h('p', { className: 'everything-ui-update-error' }, t('updatesFailed') + ' ' + describeError(t, updateError)),
+            updateErrorDetails
+          ) : null
+        );
+      }
+
       let resultPanel = null;
       if (result) {
         const ok = result.ok === true;
@@ -1177,6 +1701,19 @@ window.__ModuleLoader__.load({
       const statusDetailLines = [];
       if (status && status.local !== false && status.esError) statusDetailLines.push('esError: ' + status.esError);
 
+      let confirmText = t('installConfirm');
+      let confirmLabel = t('confirmInstall');
+      if (confirming && confirming.kind === 'update-everything') {
+        confirmText = formatMessage(t('confirmUpdateEverything'), {
+          version: confirming.version || '',
+          channel: confirming.channel === 'stable' ? t('stableChannel') : t('betaChannel')
+        });
+        confirmLabel = t('confirmUpdate');
+      } else if (confirming && confirming.kind === 'reset-es') {
+        confirmText = t('resetEsConfirm');
+        confirmLabel = t('confirmReset');
+      }
+
       return h('section', { className: 'everything-ui-card', 'aria-labelledby': panelTitleId },
         h('div', { className: 'everything-ui-head' },
           h(Mark, { size: 30 }),
@@ -1214,12 +1751,12 @@ window.__ModuleLoader__.load({
           hidden: !confirmOpen,
           onKeyDown: confirmOpen ? handleConfirmKeyDown : undefined
         },
-          h('div', { id: confirmTextId, className: 'everything-ui-confirm-text' }, t('installConfirm')),
+          h('div', { id: confirmTextId, className: 'everything-ui-confirm-text' }, confirmText),
           h('div', { className: 'everything-ui-actions' },
             h('button', {
               ref: confirmBtnRef, type: 'button', className: 'everything-ui-btn everything-ui-btn-primary', disabled: busy,
               'aria-describedby': confirmTextId, onClick: handleConfirmClick
-            }, t('confirmInstall')),
+            }, confirmLabel),
             h('button', {
               type: 'button', className: 'everything-ui-btn', disabled: busy,
               onClick: () => closeConfirm(true)
@@ -1227,6 +1764,7 @@ window.__ModuleLoader__.load({
           )
         ),
         actions.length > 0 ? h('div', { className: 'everything-ui-actions' }, actions) : null,
+        updatesNode,
         notes.length > 0
           ? h('div', { className: 'everything-ui-notes' }, notes.map((note, index) => h('p', { key: index, className: 'everything-ui-note' }, note)))
           : null,

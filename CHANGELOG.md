@@ -6,6 +6,57 @@ This project follows [Semantic Versioning](https://semver.org/). Versions are re
 published from `v1.3.0` onward; npm packages are not published yet, and `private: true` keeps the
 package off npm.
 
+## [1.5.0] — 2027-01-03
+
+### Added
+
+- **Update checking and one-click updates in the environment card**: an **Updates** section
+  automatically checks once when Everything is installed and offers a **Check for updates**
+  button. It shows the current and latest `es.exe` versions plus the latest Everything **1.4
+  stable** and **1.5 Beta** releases, with update buttons and confirmation for Everything
+  updates.
+- **Managed es.exe updates** (`update-es` / `reset-es`): downloads the latest official
+  `voidtools/ES` release for the current CPU architecture from GitHub, verifies the asset digest
+  when present, extracts `es.exe`, checks the new binary's `-version` output, and atomically
+  installs it at `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`. The Host and MCP server now
+  prefer that managed copy over the bundled `server/bin/es.exe` without modifying the plugin
+  package; **Restore bundled es.exe** removes it. `EVERYTHING_ES_PATH` still has the highest
+  priority and disables managed updates.
+- **Everything updates** (`update-everything`): reads the official downloads page dynamically
+  (no hard-coded versions) for stable 1.4 and Beta 1.5 releases. Stable updates use
+  `winget upgrade --id voidtools.Everything` first and verify the installed file version, falling
+  back to the official installer when needed; Beta updates use the official installer. Downloaded
+  installers are stored in the `Updates` subfolder of the download directory, verified against the
+  official `.sha256` file, and then launched for the Windows UAC prompt.
+- **Shared update helpers** in `lib/`: `versions.mjs` (numeric/alpha/beta version ordering),
+  `zip.mjs` (minimal in-memory ZIP extraction for the ES release archive) and
+  `update-sources.mjs` (official release discovery, SHA-256 parsing, capped/timeout HTTP downloads,
+  six-hour cache with single-flight and a 15-second forced-refresh floor).
+
+### Changed
+
+- **Status and routing**: `status` now reports `esSource` (`bundled` / `managed` / `env`) and the
+  managed path (redacted for remote requests). The action bridge adds `updates`, `update-es`,
+  `reset-es` and `update-everything`; `status` and `updates` remain readable remotely while all
+  mutation actions still require a loopback peer and Host with no forwarding headers. Request
+  payloads are passed to actions, with `channel` restricted to `stable` or `beta`.
+- **MCP server** uses the managed `es.exe` automatically through the shared resolver and bumps
+  `SERVER_VERSION` to 1.5.0.
+- **UI dictionaries** now cover 40 update-related strings in all eight DSH built-in languages,
+  including localized error messages for checksum, download, release, environment-override and
+  unsupported-architecture failures. The confirm panel handles install, Everything update and
+  es.exe reset with dynamic copy and focus restoration.
+- **Packaging, CI and docs**: the new `lib` modules are required by `scripts/verify-pack.mjs` and
+  syntax-checked in CI; README (Chinese/English), `docs/INSTALL.md`, `SECURITY.md` and the changelog
+  describe the update sources, verification, managed path precedence and local-only rules.
+
+### Fixed
+
+- Update discovery and downloads degrade independently: a GitHub or voidtools outage leaves the
+  other source usable and surfaces a per-source error instead of failing the whole check.
+- A failed or mismatched es.exe update leaves the previous copy untouched, and an Everything
+  installer is never launched without a matching official SHA-256 checksum.
+
 ## [1.4.0] — 2027-01-03
 
 ### Added
@@ -137,6 +188,7 @@ package off npm.
 - `1.0.0` and `1.1.0` were internal development iterations and were never released under
   separate versions; the first versioned commit in this repository is `1.2.0`.
 
+[1.5.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.5.0
 [1.4.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.4.0
 [1.3.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.3.0
 [1.2.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/commits/main

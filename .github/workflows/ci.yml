@@ -38,6 +38,9 @@ jobs:
           node --check lib/everything-paths.mjs
           node --check lib/system-tool.mjs
           node --check lib/text.mjs
+          node --check lib/versions.mjs
+          node --check lib/zip.mjs
+          node --check lib/update-sources.mjs
 
       - name: Unit tests
         run: npm test

@@ -1,6 +1,6 @@
 # Everything search — install on another PC
 
-`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.4.0**). It adds six
+`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.5.0**). It adds six
 `mcp__everything__*` tools (`search`, `count`, `export`, `show`, `cli`, `status`) and the
 `everything-search` skill, all backed by the Everything index on the local machine.
 
@@ -111,6 +111,34 @@ remote or paired browser receives only the redacted status and cannot run those 
 actions are served by the Host route `POST /everything-mcp/actions` (authenticated by DSH, same-origin
 checked, 16 KB body limit); see [SECURITY.md](../SECURITY.md).
 
+### Updating Everything and es.exe
+
+When Everything is installed, the card shows an **Updates** section with a **Check for updates**
+button and two rows:
+
+- **es.exe** — current version, latest official GitHub `voidtools/ES` release, and where the
+  active copy comes from (`bundled`, `managed`, or `EVERYTHING_ES_PATH`). Updating downloads the
+  matching architecture ZIP, verifies the release digest when GitHub provides one, extracts
+  `es.exe`, runs the new binary with `-version` to confirm its version, and only then atomically
+  installs it at `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`. The plugin package is never
+  modified, the update survives plugin reinstalls, and both the Host and MCP server pick it up on
+  the next call. **Restore bundled es.exe** deletes the managed copy and falls back to the bundled
+  one. If `EVERYTHING_ES_PATH` is set, that path wins and the card will not override it.
+- **Everything** — current installed version (running version, or the executable's file version
+  when stopped), plus the latest **1.4 stable** and **1.5 Beta** releases read dynamically from
+  <https://www.voidtools.com/downloads/>. For stable updates the Host first tries
+  `winget upgrade --id voidtools.Everything`; if winget is missing or the installed file version
+  did not reach the target, it falls back to the official installer. Beta updates always use the
+  official installer. Installers are downloaded to the `Updates` subfolder of the download
+  directory, verified against the official `.sha256` file, and launched for the Windows UAC
+  prompt; Everything may restart.
+
+Update checks use only public official sources (GitHub Releases and voidtools.com), require no
+login, and cache release metadata for six hours (the check button forces a refresh after 15
+seconds). Because no version numbers are hard-coded, the card can keep finding new releases even
+if this plugin receives no further updates. Update actions are local-only; remote or paired
+browsers can still see the version information but cannot start an update.
+
 Then call `mcp__everything__search` with a query such as `ext:pdf` — a list of full paths
 should come back. The `everything-search` skill should be listed in the session's skill catalog.
 
@@ -119,8 +147,9 @@ should come back. The `everything-search` skill should be listed in the session'
 - `EVERYTHING_EXE_PATH` — full path to `Everything.exe` when it is installed in a custom folder.
   When unset, the server and the card try `C:\Program Files\Everything\Everything.exe`,
   `C:\Program Files (x86)\Everything\Everything.exe`, then `PATH`.
-- `EVERYTHING_ES_PATH` — path to a different `es.exe`; defaults to the bundled
-  `server/bin/es.exe`. Both the MCP server and the Host card honour it.
+- `EVERYTHING_ES_PATH` — path to a different `es.exe`; highest priority. When unset, the
+  managed copy at `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe` is used if present, otherwise the
+  bundled `server/bin/es.exe`. Both the MCP server and the Host card honour it.
 
 Set these in the environment of the DSH process before starting it (for example as a Windows user
 environment variable, or in the script or shell that launches DSH), then restart DSH.
@@ -155,12 +184,12 @@ and are not part of the `npm pack` output):
 
 | Path | Purpose |
 |---|---|
-| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.4.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
+| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.5.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
 | `cordis.patch.yml` | Loader rows: `mcp-everything` (MCP client), `everything-ui` (Host + Client UI bundle row) and `skill-filesystem-everything` (skill directory provider); Win32-only guard |
 | `index.js` | Host action bridge: `POST /everything-mcp/actions` for status, winget install/download and start, with auth, same-origin and loopback-only mutation checks |
 | `client.js` | DSH Web UI: the “Everything environment” card via `plugins.bundle.settings`, `settings.section` and its `settings.section.icon` |
-| `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery, safe system-tool lookup, process-tree termination and text cleanup |
-| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.4.0 |
+| `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery (including managed updates), safe system-tool lookup, process-tree termination, text cleanup, version comparison, ZIP extraction and official update-source checks |
+| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.5.0 |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled unmodified |
 | `skills/everything/` | The `everything-search` skill and its query-syntax / command-line references |
 | `locale/en.json`, `locale/zh.json` | Plugin title, description and detail-document path |
@@ -194,7 +223,7 @@ and are not part of the `npm pack` output):
 
 # Everything 搜索 — 在另一台电脑上安装
 
-`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.4.0**），提供六个
+`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.5.0**），提供六个
 `mcp__everything__*` 工具（`search`、`count`、`export`、`show`、`cli`、`status`）以及
 `everything-search` 技能，全部基于本机的 Everything 索引。
 
@@ -290,6 +319,26 @@ winget 安装命令），以及 Everything 已安装但未运行时的启动按�
 脱敏后的状态，不能执行这些操作。这些操作由 Host 路由 `POST /everything-mcp/actions` 提供（经 DSH 鉴权、同源
 校验、16 KB 请求体上限）；详见 [SECURITY.md](../SECURITY.md)。
 
+### 更新 Everything 与 es.exe
+
+Everything 已安装后，卡片会显示「版本更新」区块，包含「检查更新」按钮和两行：
+
+- **es.exe** — 显示当前版本、GitHub `voidtools/ES` 最新官方版本，以及当前副本的来源（`bundled`、
+  `managed` 或 `EVERYTHING_ES_PATH`）。更新时会下载对应架构的 ZIP，在 GitHub 提供 digest 时校验
+  摘要，解压 `es.exe`，先用 `-version` 确认新文件版本，再原子替换到
+  `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`。不会修改插件包内文件，重装插件后仍保留，Host
+  与 MCP 服务会在下一次调用时自动使用它。「恢复内置 es.exe」会删除托管副本并回退到插件自带版本。
+  若设置了 `EVERYTHING_ES_PATH`，该路径始终优先，卡片不会覆盖它。
+- **Everything** — 显示当前安装版本（运行中取运行版本，未运行时读取 exe 文件版本），以及从
+  <https://www.voidtools.com/downloads/> 动态读取的最新 **1.4 稳定版** 与 **1.5 Beta**。稳定版优先
+  执行 `winget upgrade --id voidtools.Everything`；winget 不可用或安装后的文件版本未达到目标时，回退到
+  官方安装包。Beta 始终使用官方安装包。安装包下载到下载目录的 `Updates` 子目录，校验官网 `.sha256`
+  后启动安装程序，由 Windows UAC 提示确认；Everything 可能会重启。
+
+更新检查只访问公开的官方来源（GitHub Releases 与 voidtools.com），不需要登录；版本元数据缓存 6 小时
+（点击「检查更新」在 15 秒后可强制刷新）。由于没有写死版本号，即使本插件不再发版，卡片仍能发现新的
+官方版本。更新操作仅限本机；远程或配对浏览器仍能看到版本信息，但不能启动更新。
+
 再调用 `mcp__everything__search` 搜索 `ext:pdf` 之类的条件，应返回带完整路径的结果列表，并且技能目录中
 能看到 `everything-search`。
 
@@ -298,8 +347,9 @@ winget 安装命令），以及 Everything 已安装但未运行时的启动按�
 - `EVERYTHING_EXE_PATH` — Everything 装在自定义目录时指向 `Everything.exe` 的完整路径。未设置时，服务端和
   卡片会依次尝试 `C:\Program Files\Everything\Everything.exe`、`C:\Program Files (x86)\Everything\Everything.exe`，
   然后查找 `PATH`。
-- `EVERYTHING_ES_PATH` — 指定另一个 `es.exe`；默认使用随包的 `server/bin/es.exe`。MCP 服务与 Host 卡片都
-  遵守该变量。
+- `EVERYTHING_ES_PATH` — 指定另一个 `es.exe`，优先级最高。未设置时优先使用托管副本
+  `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`（若存在），否则使用随包的 `server/bin/es.exe`。
+  MCP 服务与 Host 卡片都遵守该变量。
 
 请在启动 DSH 之前把变量设置到 DSH 进程的环境中（例如设为 Windows 用户环境变量，或在启动 DSH 的脚本/终端里
 设置），然后重启 DSH。
@@ -328,12 +378,12 @@ winget 安装命令），以及 Everything 已安装但未运行时的启动按�
 
 | 路径 | 作用 |
 |---|---|
-| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.4.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
+| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.5.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
 | `cordis.patch.yml` | Loader 行：`mcp-everything`（MCP 客户端）、`everything-ui`（Host + Client UI 行）与 `skill-filesystem-everything`（技能目录提供者）；Win32 平台守卫 |
 | `index.js` | Host 操作桥：`POST /everything-mcp/actions`，提供状态、winget 安装/下载与启动，带鉴权、同源校验与仅回环可变更限制 |
 | `client.js` | DSH Web UI：通过 `plugins.bundle.settings`、`settings.section` 与 `settings.section.icon` 提供「Everything 环境」卡片 |
-| `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位、安全系统工具查找、进程树终止与文本清理 |
-| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.4.0 |
+| `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位（含托管更新）、安全系统工具查找、进程树终止、文本清理、版本比较、ZIP 提取与官方更新源检查 |
+| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.5.0 |
 | `server/bin/es.exe` | 随包原样附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其查询语法/命令行参考 |
 | `locale/en.json`、`locale/zh.json` | 插件标题、描述与详情文档路径 |

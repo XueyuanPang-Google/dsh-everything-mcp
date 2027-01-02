@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import {
   BUNDLED_ES_PATH,
@@ -13,9 +14,20 @@ import {
 } from '../lib/everything-paths.mjs';
 import { systemTool, terminateProcessTree } from '../lib/system-tool.mjs';
 import { cleanOutput as sharedCleanOutput, firstLine } from '../lib/text.mjs';
+import { extractZipEntry } from '../lib/zip.mjs';
+import { parseEverythingDownloads, sha256Hex } from '../lib/update-sources.mjs';
 import {
+  checkUpdates,
+  compareVersions,
   cleanOutput,
+  esPathInfo,
   expandEnvVariables,
+  managedEsPath,
+  readFileVersion,
+  resetEs,
+  resetUpdateCaches,
+  updateEs,
+  updateEverything,
   evaluateDownloadResult,
   evaluateInstallResult,
   findWinget,
@@ -435,4 +447,391 @@ test('local-only guard requires loopback socket, loopback Host and no forwarding
   assert.equal(local({ host: '127.0.0.1:51921', forwarded: 'for=127.0.0.1' }, '127.0.0.1'), false);
   assert.equal(local({ host: '127.0.0.1:51921', 'x-real-ip': '203.0.113.9' }, '127.0.0.1'), false);
   assert.equal(isLocalRequest({ headers: { host: '127.0.0.1:51921' } }), true, 'in-process request without a socket');
+});
+
+function makeZip(files) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8');
+    const raw = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+    const method = file.method ?? 8;
+    const compressed = method === 8 ? deflateRawSync(raw) : raw;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(0, 28);
+    const localRecord = Buffer.concat([local, name, compressed]);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    const centralRecord = Buffer.concat([central, name]);
+    locals.push(localRecord);
+    centrals.push(centralRecord);
+    offset += localRecord.length;
+  }
+  const centralDirectory = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralDirectory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, centralDirectory, eocd]);
+}
+
+function jsonReply(body) {
+  return {
+    ok: true, status: 200,
+    headers: { get: () => null },
+    async arrayBuffer() { return Buffer.from(JSON.stringify(body)); },
+    async text() { return JSON.stringify(body); },
+    async json() { return body; },
+  };
+}
+
+function bufferReply(body) {
+  const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  return {
+    ok: true, status: 200,
+    headers: { get: (name) => (String(name).toLowerCase() === 'content-length' ? String(buffer.length) : null) },
+    async arrayBuffer() { return buffer; },
+    async text() { return buffer.toString('utf8'); },
+    async json() { return JSON.parse(buffer.toString('utf8')); },
+  };
+}
+
+function mockFetch(routes) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    const route = routes[url];
+    if (!route) throw new Error('Unexpected fetch URL: ' + url);
+    const value = typeof route === 'function' ? await route(url, init) : route;
+    if (value instanceof Error) throw value;
+    return value;
+  };
+  return { fetchImpl, calls };
+}
+
+const ES_RELEASE_URL = 'https://api.github.com/repos/voidtools/ES/releases/latest';
+const DOWNLOADS_URL = 'https://www.voidtools.com/downloads/';
+const SAMPLE_HTML = [
+  '<a href="/Everything-1.4.1.1032.x64-Setup.exe">stable</a>',
+  '<a href="/Everything-1.4.1.1032.x64.en-US-Setup.exe">en</a>',
+  '<a href="/Everything-1.4.1.1032.x64.zip">zip</a>',
+  '<a href="/Everything-1.5.0.1427b.x64-Setup.exe">beta</a>',
+  '<a href="/Everything-1.5.0.1427b.x86-Setup.exe">beta x86</a>',
+].join('');
+
+test('compareVersions orders numeric parts and alpha/beta suffixes', () => {
+  assert.ok(compareVersions('1.1.0.27', '1.1.1.40') < 0);
+  assert.ok(compareVersions('1.4.1.1032', '1.5.0.1427b') < 0);
+  assert.ok(compareVersions('1.5.0.1423b', '1.5.0.1427b') < 0);
+  assert.ok(compareVersions('1.5.0.1427b', '1.5.0.1427a') > 0);
+  assert.ok(compareVersions('1.5.0.1427', '1.5.0.1427b') > 0);
+  assert.equal(compareVersions('1.4.1.1032', '1.4.1.1032'), 0);
+});
+
+test('extractZipEntry reads deflated and stored entries and rejects corrupt archives', () => {
+  const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2048, 7)]);
+  const deflated = makeZip([{ name: 'es.exe', data: exe, method: 8 }]);
+  assert.deepEqual(extractZipEntry(deflated, 'es.exe'), exe);
+  const stored = makeZip([{ name: 'nested/es.exe', data: exe, method: 0 }]);
+  assert.deepEqual(extractZipEntry(stored, 'es.exe'), exe);
+  assert.throws(() => extractZipEntry(Buffer.from('not a zip'), 'es.exe'), /ZIP/);
+  assert.throws(() => extractZipEntry(deflated, 'missing.exe'), /not found/);
+});
+
+test('Everything download parser prefers multilingual installers and picks stable/beta', () => {
+  const html = [
+    '<a href="/Everything-1.4.1.1032.x64.en-US-Setup.exe">en</a>',
+    '<a href="/Everything-1.4.1.1032.x64-Setup.exe">multi</a>',
+    '<a href="/Everything-1.5.0.1427b.x64.en-US-Setup.exe">beta en</a>',
+    '<a href="/Everything-1.5.0.1427b.x64-Setup.exe">beta multi</a>',
+  ].join('');
+  const catalog = parseEverythingDownloads(html, 'x64');
+  assert.equal(catalog.stable.version, '1.4.1.1032');
+  assert.equal(catalog.stable.fileName, 'Everything-1.4.1.1032.x64-Setup.exe');
+  assert.equal(catalog.beta.version, '1.5.0.1427b');
+  assert.equal(catalog.beta.fileName, 'Everything-1.5.0.1427b.x64-Setup.exe');
+  assert.equal(parseEverythingDownloads(html, 'arm64').stable, null, 'no ARM64 installer in this sample');
+});
+
+test('managed es.exe path is preferred over the bundled copy but env override wins', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'everything-managed-es-'));
+  try {
+    const env = { LOCALAPPDATA: dir };
+    const managed = join(dir, 'dsh-everything-mcp', 'bin', 'es.exe');
+    assert.equal(managedEsPath(env), managed);
+    assert.deepEqual(esPathInfo(env, { exists: () => false }), { path: BUNDLED_ES_PATH, source: 'bundled' });
+    mkdirSync(join(dir, 'dsh-everything-mcp', 'bin'), { recursive: true });
+    writeFileSync(managed, 'stub', { flag: 'w' });
+    assert.deepEqual(esPathInfo(env), { path: managed, source: 'managed' });
+    assert.deepEqual(esPathInfo({ ...env, EVERYTHING_ES_PATH: 'D:\\tools\\es.exe' }), { path: 'D:\\tools\\es.exe', source: 'env' });
+    assert.deepEqual(esPathInfo({}), { path: BUNDLED_ES_PATH, source: 'bundled' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('checkUpdates reports latest official es.exe and stable/beta Everything releases', async () => {
+  resetHostCaches();
+  const esZip = makeZip([{ name: 'es.exe', data: Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2048, 1)]) }]);
+  const stableHash = 'a'.repeat(64);
+  const betaHash = 'b'.repeat(64);
+  const { fetchImpl, calls } = mockFetch({
+    [ES_RELEASE_URL]: jsonReply({ tag_name: '1.1.1.40', assets: [{ name: 'ES-1.1.1.40.x64.zip', size: esZip.length, url: 'https://api.github.com/repos/voidtools/ES/releases/assets/1', browser_download_url: 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip', digest: 'sha256:' + sha256Hex(esZip) }] }),
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(`${stableHash} *Everything-1.4.1.1032.x64-Setup.exe\n`),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${betaHash} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
+  });
+  const status = { platform: 'win32', installed: true, esVersion: '1.1.0.27', esSource: 'bundled', everythingVersion: null, exePath: 'C:\\Program Files\\Everything\\Everything.exe' };
+  const run = async () => runSuccess('1.5.0.1427b\r\n');
+  const result = await checkUpdates({ fetchImpl, status: async () => status, run, arch: 'x64', env: { SystemRoot: 'C:\\Windows' }, exists: () => true });
+  assert.equal(result.ok, true);
+  assert.equal(result.es.latestVersion, '1.1.1.40');
+  assert.equal(result.es.updateAvailable, true);
+  assert.equal(result.es.source, 'bundled');
+  assert.equal(result.everything.currentVersion, '1.5.0.1427b');
+  assert.equal(result.everything.stable.version, '1.4.1.1032');
+  assert.equal(result.everything.stable.sha256, stableHash);
+  assert.equal(result.everything.stable.updateAvailable, false);
+  assert.equal(result.everything.beta.version, '1.5.0.1427b');
+  assert.equal(result.everything.beta.sha256, betaHash);
+  assert.equal(result.everything.beta.updateAvailable, false);
+  assert.equal(result.everything.beta.fileName, 'Everything-1.5.0.1427b.x64-Setup.exe');
+  assert.deepEqual(result.errors, []);
+  const firstCount = calls.length;
+  const cached = await checkUpdates({ fetchImpl, status: async () => status, run, arch: 'x64', env: { SystemRoot: 'C:\\Windows' }, exists: () => true });
+  assert.equal(calls.length, firstCount, 'release metadata is cached');
+  assert.equal(cached.es.latestVersion, '1.1.1.40');
+  resetHostCaches();
+});
+
+test('checkUpdates keeps partial results when one official source fails', async () => {
+  resetHostCaches();
+  const { fetchImpl } = mockFetch({
+    [ES_RELEASE_URL]: new Error('GitHub unreachable'),
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(''),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(''),
+  });
+  const status = { platform: 'win32', installed: true, esVersion: '1.1.0.27', esSource: 'bundled', everythingVersion: '1.4.1.1030', exePath: 'C:\\Program Files\\Everything\\Everything.exe' };
+  const result = await checkUpdates({ fetchImpl, status: async () => status, arch: 'x64', run: async () => runSuccess('1.4.1.1030') });
+  assert.equal(result.ok, true);
+  assert.equal(result.es.latestVersion, null);
+  assert.match(result.es.error, /GitHub unreachable/);
+  assert.equal(result.everything.stable.version, '1.4.1.1032');
+  assert.equal(result.everything.stable.updateAvailable, true);
+  assert.equal(result.errors.length, 1);
+  resetHostCaches();
+});
+
+test('updateEs downloads, verifies and installs a managed es.exe and resetEs restores bundled', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-update-es-'));
+  const managed = join(dir, 'bin', 'es.exe');
+  const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2048, 3)]);
+  const zip = makeZip([{ name: 'es.exe', data: exe }]);
+  const assetUrl = 'https://api.github.com/repos/voidtools/ES/releases/assets/1';
+  const { fetchImpl } = mockFetch({
+    [ES_RELEASE_URL]: jsonReply({ tag_name: '1.1.1.40', assets: [{ name: 'ES-1.1.1.40.x64.zip', size: zip.length, url: assetUrl, browser_download_url: 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip', digest: 'sha256:' + sha256Hex(zip) }] }),
+    [assetUrl]: bufferReply(zip),
+  });
+  const status = async () => ({
+    platform: 'win32', installed: true,
+    esVersion: existsSync(managed) ? '1.1.1.40' : '1.1.0.27',
+    esSource: existsSync(managed) ? 'managed' : 'bundled',
+    esPath: existsSync(managed) ? managed : BUNDLED_ES_PATH,
+    managedEsPath: managed,
+  });
+  const run = async (program, args) => {
+    if (args[0] === '-version') { assert.ok(program.includes('.tmp-')); return runSuccess('1.1.1.40\r\n'); }
+    throw new Error('unexpected run: ' + program + ' ' + args.join(' '));
+  };
+  try {
+    const updated = await updateEs({ fetchImpl, status, run, arch: 'x64', managedPath: managed, env: { LOCALAPPDATA: dir } });
+    assert.equal(updated.ok, true);
+    assert.equal(updated.version, '1.1.1.40');
+    assert.equal(updated.path, managed);
+    assert.equal(updated.status.esSource, 'managed');
+    assert.deepEqual(readFileSync(managed), exe);
+    assert.deepEqual(readdirSync(join(dir, 'bin')), ['es.exe'], 'temporary files are cleaned up');
+    const again = await updateEs({ fetchImpl, status, run, arch: 'x64', managedPath: managed, env: { LOCALAPPDATA: dir } });
+    assert.equal(again.ok, true);
+    assert.equal(again.alreadyLatest, true);
+    const reset = await resetEs({ status, managedPath: managed });
+    assert.equal(reset.ok, true);
+    assert.equal(existsSync(managed), false);
+    assert.equal(reset.status.esSource, 'bundled');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('updateEs refuses env override and checksum mismatches without replacing the old file', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-update-es-bad-'));
+  const managed = join(dir, 'bin', 'es.exe');
+  const zip = makeZip([{ name: 'es.exe', data: Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2048, 4)]) }]);
+  const assetUrl = 'https://api.github.com/repos/voidtools/ES/releases/assets/2';
+  const { fetchImpl } = mockFetch({
+    [ES_RELEASE_URL]: jsonReply({ tag_name: '1.1.1.40', assets: [{ name: 'ES-1.1.1.40.x64.zip', size: zip.length, url: assetUrl, digest: 'sha256:' + '0'.repeat(64) }] }),
+    [assetUrl]: bufferReply(zip),
+  });
+  const status = async () => ({ platform: 'win32', installed: true, esVersion: '1.1.0.27', esSource: 'bundled', managedEsPath: managed });
+  try {
+    const override = await updateEs({ fetchImpl, status: async () => ({ platform: 'win32', esSource: 'env', esVersion: '1.1.0.27' }), managedPath: managed, env: { LOCALAPPDATA: dir } });
+    assert.equal(override.ok, false);
+    assert.equal(override.code, 'env-override');
+    const bad = await updateEs({ fetchImpl, status, run: async () => runSuccess('1.1.1.40'), arch: 'x64', managedPath: managed, env: { LOCALAPPDATA: dir } });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.code, 'update-checksum');
+    assert.equal(existsSync(managed), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('updateEverything uses winget for stable and verifies the new file version', async () => {
+  resetHostCaches();
+  const stableHash = 'c'.repeat(64);
+  const { fetchImpl } = mockFetch({
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(`${stableHash} *Everything-1.4.1.1032.x64-Setup.exe\n`),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${'d'.repeat(64)} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
+  });
+  let statusCalls = 0;
+  const status = async () => {
+    statusCalls += 1;
+    return {
+      platform: 'win32', installed: true, running: true, wingetPath: 'C:\\winget.exe',
+      exePath: 'C:\\Program Files\\Everything\\Everything.exe',
+      everythingVersion: statusCalls === 1 ? '1.4.1.1030' : '1.4.1.1030',
+      esVersion: '1.1.1.40', esSource: 'managed',
+    };
+  };
+  const run = async (program, args) => {
+    if (program === 'C:\\winget.exe') {
+      assert.equal(args[0], 'upgrade');
+      assert.ok(args.includes('voidtools.Everything'));
+      return runSuccess('Successfully upgraded');
+    }
+    if (args.includes('-Command')) return runSuccess('1.4.1.1032\r\n');
+    throw new Error('unexpected run: ' + program + ' ' + args.join(' '));
+  };
+  try {
+    const result = await updateEverything({ fetchImpl, status, run, channel: 'stable', arch: 'x64', env: { SystemRoot: 'C:\\Windows' }, exists: () => true });
+    assert.equal(result.ok, true);
+    assert.equal(result.method, 'winget');
+    assert.equal(result.version, '1.4.1.1032');
+    assert.equal(statusCalls, 2);
+  } finally {
+    resetHostCaches();
+  }
+});
+
+test('updateEverything downloads and launches a verified beta installer and refuses mismatches', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-update-beta-'));
+  const installer = Buffer.from('fake-everything-installer-bytes');
+  const installerHash = sha256Hex(installer);
+  const installerUrl = 'https://www.voidtools.com/Everything-1.5.0.1427b.x64-Setup.exe';
+  const { fetchImpl } = mockFetch({
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(`${'c'.repeat(64)} *Everything-1.4.1.1032.x64-Setup.exe\n`),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${installerHash} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
+    [installerUrl]: bufferReply(installer),
+  });
+  const status = async () => ({
+    platform: 'win32', installed: true, running: true, wingetPath: null,
+    exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1423b',
+    esVersion: '1.1.1.40', esSource: 'managed',
+  });
+  const launches = [];
+  const launch = async (file) => { launches.push(file); return { ok: true }; };
+  try {
+    const result = await updateEverything({ fetchImpl, status, channel: 'beta', arch: 'x64', downloadDir: dir, launch });
+    assert.equal(result.ok, true);
+    assert.equal(result.launched, true);
+    assert.equal(result.method, 'installer');
+    assert.equal(result.version, '1.5.0.1427b');
+    assert.equal(result.path, join(dir, 'Updates', 'Everything-1.5.0.1427b.x64-Setup.exe'));
+    assert.deepEqual(readFileSync(result.path), installer);
+    assert.deepEqual(launches, [result.path]);
+    const latest = await updateEverything({ fetchImpl, status: async () => ({ ...(await status()), everythingVersion: '1.5.0.1427b' }), channel: 'beta', arch: 'x64', downloadDir: dir, launch });
+    assert.equal(latest.ok, true);
+    assert.equal(latest.alreadyLatest, true);
+    assert.equal(launches.length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('readFileVersion caches the PowerShell file version lookup', async () => {
+  resetHostCaches();
+  let calls = 0;
+  const run = async (program, args) => { calls += 1; assert.ok(args.includes('-Command')); return runSuccess('1.5.0.1427b\r\n'); };
+  const deps = { run, env: { SystemRoot: 'C:\\Windows' }, exists: (candidate) => candidate.endsWith('powershell.exe'), now: () => 1000 };
+  assert.equal(await readFileVersion('C:\\Program Files\\Everything\\Everything.exe', deps), '1.5.0.1427b');
+  assert.equal(await readFileVersion('C:\\Program Files\\Everything\\Everything.exe', deps), '1.5.0.1427b');
+  assert.equal(calls, 1);
+  resetHostCaches();
+});
+
+test('updateEverything refuses to launch an installer with a missing or mismatched checksum', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-update-checksum-'));
+  const installer = Buffer.from('installer-bytes');
+  const installerUrl = 'https://www.voidtools.com/Everything-1.5.0.1427b.x64-Setup.exe';
+  const { fetchImpl } = mockFetch({
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(''),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${'0'.repeat(64)} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
+    [installerUrl]: bufferReply(installer),
+  });
+  const status = async () => ({
+    platform: 'win32', installed: true, running: true, wingetPath: null,
+    exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1423b',
+    esVersion: '1.1.1.40', esSource: 'managed',
+  });
+  const launches = [];
+  const launch = async (file) => { launches.push(file); return { ok: true }; };
+  try {
+    const mismatch = await updateEverything({ fetchImpl, status, channel: 'beta', arch: 'x64', downloadDir: dir, launch });
+    assert.equal(mismatch.ok, false);
+    assert.equal(mismatch.code, 'update-checksum');
+    assert.equal(launches.length, 0);
+    assert.equal(existsSync(join(dir, 'Updates', 'Everything-1.5.0.1427b.x64-Setup.exe')), false);
+    resetUpdateCaches();
+    const missing = await updateEverything({ fetchImpl, status: async () => ({ ...(await status()), everythingVersion: '1.4.1.1030' }), channel: 'stable', arch: 'x64', downloadDir: dir, launch, method: 'installer' });
+    assert.equal(missing.ok, false);
+    assert.equal(missing.code, 'update-checksum');
+    assert.equal(launches.length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
 });

@@ -362,6 +362,19 @@ function click(node) {
   node.props.onClick({ preventDefault() {}, stopPropagation() {} });
 }
 
+const updateInfoPayload = {
+  ok: true,
+  checkedAt: '2027-01-03T00:00:00.000Z',
+  es: { currentVersion: '1.1.0.27', latestVersion: '1.1.1.40', updateAvailable: true, source: 'bundled', assetName: 'ES-1.1.1.40.x64.zip', size: 119132, error: null },
+  everything: {
+    currentVersion: '1.5.0.1427b',
+    stable: { version: '1.4.1.1032', fileName: 'Everything-1.4.1.1032.x64-Setup.exe', url: 'https://www.voidtools.com/Everything-1.4.1.1032.x64-Setup.exe', sha256: 'a'.repeat(64), updateAvailable: false },
+    beta: { version: '1.5.0.1427b', fileName: 'Everything-1.5.0.1427b.x64-Setup.exe', url: 'https://www.voidtools.com/Everything-1.5.0.1427b.x64-Setup.exe', sha256: 'b'.repeat(64), updateAvailable: false },
+    error: null
+  },
+  errors: []
+};
+
 const missingStatus = {
   platform: 'win32',
   installed: false,
@@ -430,6 +443,7 @@ test('accessible card, live regions, confirm focus, Escape handling and double-c
   const installAnswer = deferred();
   const rt = createRuntime((call) => {
     if (call.action === 'status') return Promise.resolve(jsonResponse(missingStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(updateInfoPayload));
     if (call.action === 'install') return installAnswer.promise;
     return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
   });
@@ -893,5 +907,171 @@ test('silent polling keeps an action error visible until the user retries', asyn
     restoreGlobals();
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
+  }
+});
+
+function makeUpdateInfo(currentEverything, currentEs, esSource, esLatest = '1.1.1.40') {
+  const stableAvailable = currentEverything !== '1.4.1.1032';
+  const betaAvailable = currentEverything !== '1.5.0.1427b';
+  return {
+    ok: true,
+    checkedAt: '2027-01-03T00:00:00.000Z',
+    es: { currentVersion: currentEs, latestVersion: esLatest, updateAvailable: currentEs !== esLatest, source: esSource, assetName: 'ES-' + esLatest + '.x64.zip', size: 119132, error: null },
+    everything: {
+      currentVersion: currentEverything,
+      stable: { version: '1.4.1.1032', fileName: 'Everything-1.4.1.1032.x64-Setup.exe', url: 'https://www.voidtools.com/Everything-1.4.1.1032.x64-Setup.exe', sha256: 'a'.repeat(64), updateAvailable: stableAvailable },
+      beta: { version: '1.5.0.1427b', fileName: 'Everything-1.5.0.1427b.x64-Setup.exe', url: 'https://www.voidtools.com/Everything-1.5.0.1427b.x64-Setup.exe', sha256: 'b'.repeat(64), updateAvailable: betaAvailable },
+      error: null
+    },
+    errors: []
+  };
+}
+
+test('installed card checks updates, updates es.exe, resets it and updates Everything through confirmation', async () => {
+  let esVersion = '1.1.0.27';
+  let esSource = 'bundled';
+  let everythingVersion = '1.4.1.1030';
+  const actionCalls = [];
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe' };
+  const currentStatus = () => ({ ...runningStatus, everythingVersion, esVersion, esSource });
+  const rt = createRuntime((call) => {
+    const payload = JSON.parse(call.init.body);
+    actionCalls.push(payload);
+    if (call.action === 'status') return Promise.resolve(jsonResponse(currentStatus()));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(makeUpdateInfo(everythingVersion, esVersion, esSource)));
+    if (call.action === 'update-es') {
+      esVersion = '1.1.1.40'; esSource = 'managed';
+      return Promise.resolve(jsonResponse({ ok: true, version: '1.1.1.40', status: currentStatus() }));
+    }
+    if (call.action === 'reset-es') {
+      esVersion = '1.1.0.27'; esSource = 'bundled';
+      return Promise.resolve(jsonResponse({ ok: true, status: currentStatus() }));
+    }
+    if (call.action === 'update-everything') {
+      if (payload.channel === 'stable') {
+        everythingVersion = '1.4.1.1032';
+        return Promise.resolve(jsonResponse({ ok: true, method: 'winget', version: '1.4.1.1032', channel: 'stable', status: currentStatus(), output: 'Successfully upgraded' }));
+      }
+      return Promise.resolve(jsonResponse({ ok: true, launched: true, method: 'installer', version: '1.5.0.1427b', channel: 'beta', path: 'C:\\Downloads\\Everything\\Updates\\Everything-1.5.0.1427b.x64-Setup.exe', downloadDir: 'C:\\Downloads\\Everything\\Updates', status: currentStatus() }));
+    }
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    let tree = rt.rootTree;
+    assert.ok(actionCalls.some((call) => call.action === 'updates'), 'auto-checks updates once installed');
+    assert.equal(textOf(allNodes(tree, (node) => node.type === 'h5')[0]), 'Updates');
+    assert.match(textOf(tree), /Current: 1\.4\.1\.1030/);
+    assert.match(textOf(tree), /Latest: 1\.1\.1\.40/);
+    assert.ok(buttonByText(tree, 'Update es.exe'));
+    assert.ok(buttonByText(tree, 'Update to 1.4.1.1032'));
+    assert.ok(buttonByText(tree, 'Update to 1.5.0.1427b'));
+
+    const refreshCallsBefore = actionCalls.filter((call) => call.action === 'updates').length;
+    click(buttonByText(tree, 'Check for updates'));
+    await flush(rt);
+    const refreshCalls = actionCalls.filter((call) => call.action === 'updates');
+    assert.equal(refreshCalls.length, refreshCallsBefore + 1);
+    assert.equal(refreshCalls[refreshCalls.length - 1].refresh, true);
+
+    click(buttonByText(rt.rootTree, 'Update es.exe'));
+    await flush(rt);
+    tree = rt.rootTree;
+    assert.ok(actionCalls.some((call) => call.action === 'update-es'));
+    assert.equal(textOf(allNodes(tree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0]), 'es.exe was updated to 1.1.1.40.');
+    assert.ok(buttonByText(tree, 'Restore bundled es.exe'));
+    assert.equal(buttonByText(tree, 'Update es.exe'), null, 'no update button once es.exe is current');
+
+    click(buttonByText(tree, 'Restore bundled es.exe'));
+    await flush(rt);
+    tree = rt.rootTree;
+    let region = allNodes(tree, (node) => node.type === 'div' && node.props.role === 'region')[0];
+    assert.equal(region.props.hidden, false);
+    assert.match(textOf(region), /removes the downloaded managed es\.exe/);
+    assert.ok(buttonByText(tree, 'Restore bundled'));
+    click(buttonByText(tree, 'Restore bundled'));
+    await flush(rt);
+    tree = rt.rootTree;
+    assert.ok(actionCalls.some((call) => call.action === 'reset-es'));
+    assert.equal(textOf(allNodes(tree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0]), 'The bundled es.exe is in use again.');
+    assert.ok(buttonByText(tree, 'Update es.exe'));
+
+    click(buttonByText(tree, 'Update to 1.4.1.1032'));
+    await flush(rt);
+    tree = rt.rootTree;
+    region = allNodes(tree, (node) => node.type === 'div' && node.props.role === 'region')[0];
+    assert.match(textOf(region), /1\.4\.1\.1032/);
+    assert.match(textOf(region), /Stable 1\.4/);
+    click(buttonByText(tree, 'Confirm update'));
+    await flush(rt);
+    tree = rt.rootTree;
+    assert.ok(actionCalls.some((call) => call.action === 'update-everything' && call.channel === 'stable'));
+    assert.equal(textOf(allNodes(tree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0]), 'Everything was updated to 1.4.1.1032.');
+    assert.equal(buttonByText(tree, 'Update to 1.4.1.1032'), null);
+    assert.ok(buttonByText(tree, 'Update to 1.5.0.1427b'));
+
+    click(buttonByText(tree, 'Update to 1.5.0.1427b'));
+    await flush(rt);
+    tree = rt.rootTree;
+    region = allNodes(tree, (node) => node.type === 'div' && node.props.role === 'region')[0];
+    assert.match(textOf(region), /1\.5\.0\.1427b/);
+    assert.match(textOf(region), /Beta 1\.5/);
+    click(buttonByText(tree, 'Confirm update'));
+    await flush(rt);
+    tree = rt.rootTree;
+    assert.ok(actionCalls.some((call) => call.action === 'update-everything' && call.channel === 'beta'));
+    assert.match(textOf(allNodes(tree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0]), /installer was launched/);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});
+
+test('remote cards show update information without local update controls', async () => {
+  const remoteStatus = { ...missingStatus, installed: true, running: true, local: false, everythingVersion: '1.4.1.1030' };
+  const rt = createRuntime((call) => {
+    if (call.action === 'status') return Promise.resolve(jsonResponse(remoteStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(makeUpdateInfo('1.4.1.1030', '1.1.0.27', 'bundled')));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    const tree = rt.rootTree;
+    assert.equal(textOf(allNodes(tree, (node) => node.type === 'h5')[0]), 'Updates');
+    assert.ok(buttonByText(tree, 'Check for updates'));
+    assert.equal(buttonByText(tree, 'Update es.exe'), null);
+    assert.equal(buttonByText(tree, 'Update to 1.4.1.1032'), null);
+    assert.equal(buttonByText(tree, 'Update to 1.5.0.1427b'), null);
+    assert.match(textOf(tree), /only available on the machine running DSH/);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});
+
+test('update check failures are localized with folded technical details', async () => {
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe' };
+  const rt = createRuntime((call) => {
+    if (call.action === 'status') return Promise.resolve(jsonResponse(runningStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse({ ok: false, code: 'internal', message: 'boom' }, 500));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    const tree = rt.rootTree;
+    const updates = allNodes(tree, (node) => String(node.props.className || '').includes('everything-ui-updates'))[0];
+    assert.ok(updates);
+    assert.match(textOf(updates), /Could not check for updates\./);
+    assert.match(textOf(updates), /Technical details/);
+    assert.match(textOf(updates), /code: internal/);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
   }
 });

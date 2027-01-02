@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Everything 搜索",
-    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、mcp__everything__count、mcp__everything__export、mcp__everything__show、mcp__everything__cli、mcp__everything__status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。「Everything 环境」卡片直接显示在扩展包的「设置」标签页，也出现在 DSH 设置页和 everything-ui 组件行的「配置」页：可查看安装与运行状态、打开官网和官网下载页、通过 winget 一键安装或下载安装包（未安装且有 winget 时可复制 winget 安装命令），并在已安装未运行时一键启动 Everything。安装与下载依赖 winget，缺失时只能打开官网下载页；安装、下载、启动与复制 winget 命令仅限运行 DSH 的本机。关闭该扩展会移除这些工具、技能与界面。",
+    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、mcp__everything__count、mcp__everything__export、mcp__everything__show、mcp__everything__cli、mcp__everything__status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。「Everything 环境」卡片直接显示在扩展包的「设置」标签页，也出现在 DSH 设置页和 everything-ui 组件行的「配置」页：可查看安装与运行状态、打开官网和官网下载页、通过 winget 一键安装或下载安装包（未安装且有 winget 时可复制 winget 安装命令），并在已安装未运行时一键启动 Everything；还可从官方来源检查并更新 es.exe 与 Everything（1.4 稳定版 / 1.5 Beta）。安装与下载依赖 winget，缺失时只能打开官网下载页；安装、下载、启动与复制 winget 命令仅限运行 DSH 的本机。关闭该扩展会移除这些工具、技能与界面。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

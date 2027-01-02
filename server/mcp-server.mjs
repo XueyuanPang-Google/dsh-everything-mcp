@@ -16,7 +16,7 @@ import { terminateProcessTree } from '../lib/system-tool.mjs';
 import { firstLine } from '../lib/text.mjs';
 
 const SERVER_NAME = 'everything';
-const SERVER_VERSION = '1.4.0';
+const SERVER_VERSION = '1.5.0';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 function esPath() {
