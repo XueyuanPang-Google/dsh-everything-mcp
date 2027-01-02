@@ -9,7 +9,7 @@ import { systemTool, terminateProcessTree } from './lib/system-tool.mjs';
 import { cleanOutput, firstLine } from './lib/text.mjs';
 import { compareVersions } from './lib/versions.mjs';
 import { extractZipEntry } from './lib/zip.mjs';
-import { downloadBuffer, getEverythingCatalog, getLatestEsRelease, resetUpdateCaches, sha256Hex } from './lib/update-sources.mjs';
+import { downloadBuffer, getEverythingCatalog, getLatestEsRelease, normalizeGhProxies, proxyUrl, resetUpdateCaches, sha256Hex } from './lib/update-sources.mjs';
 
 export { pathSearchDirs } from './lib/everything-paths.mjs';
 export { cleanOutput };
@@ -628,8 +628,11 @@ const WINGET_UPGRADE_BASE_ARGS = [
 ];
 
 /** Download a release, verifying its SHA-256 when the source provides one. */
-async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes } = {}) {
+async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes, proxies = [] } = {}) {
   const candidates = [];
+  if (release.url) {
+    for (const prefix of proxies) candidates.push({ url: proxyUrl(prefix, release.url), headers: {} });
+  }
   if (release.apiUrl) candidates.push({ url: release.apiUrl, headers: { accept: 'application/octet-stream' } });
   if (release.url) candidates.push({ url: release.url, headers: {} });
   let lastError = null;
@@ -690,7 +693,7 @@ export async function checkUpdates(options = {}) {
   const refresh = options.refresh === true;
   if (refresh) fileVersionCache = null;
   const [esResult, catalogResult, currentResult] = await Promise.allSettled([
-    getLatestEsRelease({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now }),
+    getLatestEsRelease({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now, env: options.env, proxies: options.proxies }),
     getEverythingCatalog({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now }),
     readInstalledEverythingVersion(status, { run: options.run, env: options.env, exists: options.exists, now: options.now, preferFileVersion: Boolean(status && status.exePath) }),
   ]);
@@ -753,9 +756,10 @@ export async function updateEs(deps = {}) {
   if (!managed) {
     return { ok: false, code: 'unsupported', message: 'No local app-data directory is available for es.exe updates.', status };
   }
+  const proxies = normalizeGhProxies(deps.env ?? process.env);
   let latest;
   try {
-    latest = await getLatestEsRelease({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch });
+    latest = await getLatestEsRelease({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch, proxies });
   } catch (error) {
     return { ...failureFrom(error, 'release-unavailable'), status };
   }
@@ -766,7 +770,7 @@ export async function updateEs(deps = {}) {
     const tempPath = `${managed}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
       const archive = await downloadReleaseBuffer(latest, {
-        fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: ES_ARCHIVE_MAX_BYTES,
+        fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: ES_ARCHIVE_MAX_BYTES, proxies,
       });
       let executable;
       try {

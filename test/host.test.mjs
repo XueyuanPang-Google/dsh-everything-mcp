@@ -15,7 +15,15 @@ import {
 import { systemTool, terminateProcessTree } from '../lib/system-tool.mjs';
 import { cleanOutput as sharedCleanOutput, firstLine } from '../lib/text.mjs';
 import { extractZipEntry } from '../lib/zip.mjs';
-import { parseEverythingDownloads, sha256Hex } from '../lib/update-sources.mjs';
+import {
+  ES_LATEST_URL as SOURCE_ES_LATEST_URL,
+  ES_RELEASE_PAGE_URL,
+  getLatestEsRelease,
+  normalizeGhProxies,
+  parseEverythingDownloads,
+  proxyUrl,
+  sha256Hex,
+} from '../lib/update-sources.mjs';
 import {
   checkUpdates,
   compareVersions,
@@ -830,6 +838,93 @@ test('updateEverything refuses to launch an installer with a missing or mismatch
     assert.equal(missing.ok, false);
     assert.equal(missing.code, 'update-checksum');
     assert.equal(launches.length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('GitHub proxy prefixes are parsed, normalized and applied to ES release discovery', async () => {
+  assert.deepEqual(normalizeGhProxies({ EVERYTHING_GH_PROXY: 'https://a.example, https://b.example/gh/, bad, https://t.example/{url}' }), [
+    'https://a.example/', 'https://b.example/gh/', 'https://t.example/{url}',
+  ]);
+  assert.deepEqual(normalizeGhProxies({ GH_PROXY: 'https://legacy.example' }), ['https://legacy.example/']);
+  assert.deepEqual(normalizeGhProxies({}), []);
+  assert.equal(proxyUrl('https://a.example/', 'https://github.com/x'), 'https://a.example/https://github.com/x');
+  assert.equal(proxyUrl('https://t.example/?u={url}', 'https://github.com/x'), 'https://t.example/?u=https://github.com/x');
+
+  resetHostCaches();
+  const proxy = 'https://mirror.example/';
+  const release = {
+    tag_name: '1.1.1.40',
+    assets: [{ name: 'ES-1.1.1.40.x64.zip', size: 123, url: 'https://api.github.com/repos/voidtools/ES/releases/assets/9', browser_download_url: 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip', digest: 'sha256:' + 'a'.repeat(64) }],
+  };
+  const { fetchImpl, calls } = mockFetch({
+    [proxy + SOURCE_ES_LATEST_URL]: jsonReply(release),
+  });
+  const result = await getLatestEsRelease({ fetchImpl, arch: 'x64', env: { EVERYTHING_GH_PROXY: proxy } });
+  assert.equal(result.version, '1.1.1.40');
+  assert.equal(result.url, release.assets[0].browser_download_url);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, proxy + SOURCE_ES_LATEST_URL, 'configured proxy is tried first');
+  resetHostCaches();
+});
+
+test('ES release discovery falls back to direct API and then the release page', async () => {
+  resetHostCaches();
+  const proxy = 'https://mirror.example/';
+  const release = {
+    tag_name: '1.1.1.40',
+    assets: [{ name: 'ES-1.1.1.40.x64.zip', size: 123, url: 'https://api.github.com/repos/voidtools/ES/releases/assets/9', browser_download_url: 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip', digest: 'sha256:' + 'a'.repeat(64) }],
+  };
+  const { fetchImpl, calls } = mockFetch({
+    [proxy + SOURCE_ES_LATEST_URL]: new Error('proxy down'),
+    [SOURCE_ES_LATEST_URL]: jsonReply(release),
+  });
+  const direct = await getLatestEsRelease({ fetchImpl, arch: 'x64', env: { EVERYTHING_GH_PROXY: proxy } });
+  assert.equal(direct.version, '1.1.1.40');
+  assert.deepEqual(calls.map((call) => call.url), [proxy + SOURCE_ES_LATEST_URL, SOURCE_ES_LATEST_URL]);
+
+  resetHostCaches();
+  const pageMock = mockFetch({
+    [proxy + SOURCE_ES_LATEST_URL]: new Error('api blocked'),
+    [SOURCE_ES_LATEST_URL]: new Error('api blocked'),
+    [proxy + ES_RELEASE_PAGE_URL]: bufferReply('<html><a href="/voidtools/ES/releases/tag/1.1.1.40">latest</a></html>'),
+  });
+  const page = await getLatestEsRelease({ fetchImpl: pageMock.fetchImpl, arch: 'x64', env: { EVERYTHING_GH_PROXY: proxy } });
+  assert.equal(page.version, '1.1.1.40');
+  assert.equal(page.url, 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip');
+  assert.equal(page.apiUrl, null);
+  assert.equal(page.sha256, null);
+  resetHostCaches();
+});
+
+test('updateEs downloads the release asset through the configured GitHub proxy', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-update-es-proxy-'));
+  const managed = join(dir, 'bin', 'es.exe');
+  const exe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(2048, 9)]);
+  const zip = makeZip([{ name: 'es.exe', data: exe }]);
+  const proxy = 'https://mirror.example/';
+  const browserUrl = 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip';
+  const { fetchImpl, calls } = mockFetch({
+    [proxy + SOURCE_ES_LATEST_URL]: jsonReply({
+      tag_name: '1.1.1.40',
+      assets: [{ name: 'ES-1.1.1.40.x64.zip', size: zip.length, url: 'https://api.github.com/repos/voidtools/ES/releases/assets/11', browser_download_url: browserUrl, digest: 'sha256:' + sha256Hex(zip) }],
+    }),
+    [proxy + browserUrl]: bufferReply(zip),
+  });
+  const status = async () => ({ platform: 'win32', installed: true, esVersion: '1.1.0.27', esSource: 'bundled' });
+  try {
+    const result = await updateEs({
+      fetchImpl, status, run: async () => runSuccess('1.1.1.40\r\n'), arch: 'x64', managedPath: managed,
+      env: { LOCALAPPDATA: dir, EVERYTHING_GH_PROXY: proxy },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.version, '1.1.1.40');
+    assert.deepEqual(readFileSync(managed), exe);
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((call) => call.url.startsWith(proxy)), 'both metadata and asset use the proxy first');
   } finally {
     rmSync(dir, { recursive: true, force: true });
     resetHostCaches();

@@ -1,6 +1,6 @@
 # Everything search — install on another PC
 
-`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.5.0**). It adds six
+`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.6.0**). It adds six
 `mcp__everything__*` tools (`search`, `count`, `export`, `show`, `cli`, `status`) and the
 `everything-search` skill, all backed by the Everything index on the local machine.
 
@@ -150,6 +150,17 @@ should come back. The `everything-search` skill should be listed in the session'
 - `EVERYTHING_ES_PATH` — path to a different `es.exe`; highest priority. When unset, the
   managed copy at `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe` is used if present, otherwise the
   bundled `server/bin/es.exe`. Both the MCP server and the Host card honour it.
+- `EVERYTHING_GH_PROXY` (or `GH_PROXY`) — optional GitHub proxy prefix (or comma-separated
+  prefixes) used for `es.exe` release discovery and ZIP downloads, e.g. `https://gh-proxy.com/`.
+  A prefix may contain `{url}` as a template; otherwise the full original URL is appended. The
+  proxy is tried first and direct GitHub access is the fallback. If the GitHub API is unreachable,
+  the latest tag is read from the release page instead. Third-party proxies are opt-in; only use
+  ones you trust. Downloads still verify the release digest (when available) and the binary's
+  `-version` output.
+- **System HTTP(S) proxy** — the Host uses Node's built-in `fetch`. On Node 24+, set
+  `NODE_USE_ENV_PROXY=1` together with `HTTPS_PROXY` / `HTTP_PROXY` before starting DSH; Node's
+  fetch does not read proxy variables automatically without that switch. `NO_PROXY` is honoured by
+  Node's environment proxy support.
 
 Set these in the environment of the DSH process before starting it (for example as a Windows user
 environment variable, or in the script or shell that launches DSH), then restart DSH.
@@ -184,12 +195,12 @@ and are not part of the `npm pack` output):
 
 | Path | Purpose |
 |---|---|
-| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.5.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
+| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.6.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
 | `cordis.patch.yml` | Loader rows: `mcp-everything` (MCP client), `everything-ui` (Host + Client UI bundle row) and `skill-filesystem-everything` (skill directory provider); Win32-only guard |
 | `index.js` | Host action bridge: `POST /everything-mcp/actions` for status, winget install/download and start, with auth, same-origin and loopback-only mutation checks |
 | `client.js` | DSH Web UI: the “Everything environment” card via `plugins.bundle.settings`, `settings.section` and its `settings.section.icon` |
 | `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery (including managed updates), safe system-tool lookup, process-tree termination, text cleanup, version comparison, ZIP extraction and official update-source checks |
-| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.5.0 |
+| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.6.0 |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled unmodified |
 | `skills/everything/` | The `everything-search` skill and its query-syntax / command-line references |
 | `locale/en.json`, `locale/zh.json` | Plugin title, description and detail-document path |
@@ -223,7 +234,7 @@ and are not part of the `npm pack` output):
 
 # Everything 搜索 — 在另一台电脑上安装
 
-`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.5.0**），提供六个
+`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.6.0**），提供六个
 `mcp__everything__*` 工具（`search`、`count`、`export`、`show`、`cli`、`status`）以及
 `everything-search` 技能，全部基于本机的 Everything 索引。
 
@@ -350,6 +361,13 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
 - `EVERYTHING_ES_PATH` — 指定另一个 `es.exe`，优先级最高。未设置时优先使用托管副本
   `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`（若存在），否则使用随包的 `server/bin/es.exe`。
   MCP 服务与 Host 卡片都遵守该变量。
+- `EVERYTHING_GH_PROXY`（或 `GH_PROXY`）— 可选的 GitHub 代理前缀（多个用逗号分隔），用于 `es.exe`
+  版本查询与 ZIP 下载，例如 `https://gh-proxy.com/`。前缀可含 `{url}` 模板，否则会直接拼接完整原 URL。
+  配置后优先走代理，失败自动回退直连；GitHub API 不可用时会从 release 页面解析最新 tag。第三方代理
+  属于 opt-in，请只使用你信任的服务；下载仍会校验 release digest（若提供）以及二进制 `-version` 输出。
+- **系统 HTTP(S) 代理** — Host 使用 Node 内置 `fetch`。Node 24+ 需在启动 DSH 前同时设置
+  `NODE_USE_ENV_PROXY=1` 与 `HTTPS_PROXY` / `HTTP_PROXY`；没有该开关时 Node 的 fetch 不会自动读取代理
+  变量。Node 的环境代理支持同样遵守 `NO_PROXY`。
 
 请在启动 DSH 之前把变量设置到 DSH 进程的环境中（例如设为 Windows 用户环境变量，或在启动 DSH 的脚本/终端里
 设置），然后重启 DSH。
@@ -378,12 +396,12 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
 
 | 路径 | 作用 |
 |---|---|
-| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.5.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
+| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.6.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
 | `cordis.patch.yml` | Loader 行：`mcp-everything`（MCP 客户端）、`everything-ui`（Host + Client UI 行）与 `skill-filesystem-everything`（技能目录提供者）；Win32 平台守卫 |
 | `index.js` | Host 操作桥：`POST /everything-mcp/actions`，提供状态、winget 安装/下载与启动，带鉴权、同源校验与仅回环可变更限制 |
 | `client.js` | DSH Web UI：通过 `plugins.bundle.settings`、`settings.section` 与 `settings.section.icon` 提供「Everything 环境」卡片 |
 | `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位（含托管更新）、安全系统工具查找、进程树终止、文本清理、版本比较、ZIP 提取与官方更新源检查 |
-| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.5.0 |
+| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.6.0 |
 | `server/bin/es.exe` | 随包原样附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其查询语法/命令行参考 |
 | `locale/en.json`、`locale/zh.json` | 插件标题、描述与详情文档路径 |

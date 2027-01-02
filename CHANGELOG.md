@@ -6,6 +6,30 @@ This project follows [Semantic Versioning](https://semver.org/). Versions are re
 published from `v1.3.0` onward; npm packages are not published yet, and `private: true` keeps the
 package off npm.
 
+## [1.6.0] — 2027-01-03
+
+### Added
+
+- **GitHub proxy support for es.exe updates**: `EVERYTHING_GH_PROXY` (or `GH_PROXY`) accepts one or
+  more comma-separated GitHub proxy prefixes, either as a base URL (`https://gh-proxy.com/`, full
+  original URL appended) or as a `{url}` template. `es.exe` release discovery and ZIP downloads try
+  the configured proxies first and fall back to direct GitHub access. If the GitHub API is
+  unreachable, the latest tag is read from the release page instead, so updates still work when
+  only `github.com` is reachable. Downloads still verify the GitHub digest when present and the
+  extracted binary's `-version` output.
+- **System HTTP(S) proxy guidance**: on Node 24+, setting `NODE_USE_ENV_PROXY=1` with
+  `HTTPS_PROXY` / `HTTP_PROXY` before starting DSH lets Node's built-in fetch use a standard proxy;
+  `NO_PROXY` is honoured. Documented in README and INSTALL.
+
+### Changed
+
+- Update-source tests now cover proxy prefix normalization, `{url}` templates, proxy-first
+  discovery and asset downloads, direct fallback, and release-page tag parsing when the API is
+  unavailable. Version bumped to 1.6.0 in `package.json`, `SERVER_VERSION` and docs.
+- `SECURITY.md` documents that GitHub proxies are opt-in and therefore trusted for the metadata
+  and archive they serve, while digest/version verification and Everything's official SHA-256
+  requirement remain enforced.
+
 ## [1.5.0] — 2027-01-03
 
 ### Added
@@ -188,6 +212,7 @@ package off npm.
 - `1.0.0` and `1.1.0` were internal development iterations and were never released under
   separate versions; the first versioned commit in this repository is `1.2.0`.
 
+[1.6.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.6.0
 [1.5.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.5.0
 [1.4.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.4.0
 [1.3.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.3.0

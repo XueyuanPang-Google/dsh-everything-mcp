@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.5.x (current) | Yes — security fixes land on `main` and in the next release |
-| 1.4.x and earlier | No |
+| 1.6.x (current) | Yes — security fixes land on `main` and in the next release |
+| 1.5.x and earlier | No |
 
 The version is declared in `package.json` and mirrored in `CHANGELOG.md` and the MCP server's
 `SERVER_VERSION`. Tagged GitHub Releases exist from `v1.3.0` onward; install the latest release
@@ -54,7 +54,12 @@ report as soon as practical and coordinate disclosure with you.
   package is never modified. `update-everything` accepts only the channels `stable` and `beta`;
   the beta/fallback installer path requires the official `.sha256` file to match before the
   installer is launched, and stable updates prefer `winget upgrade`. Update actions are local-only
-  and require no client-supplied URLs or paths.
+  and require no client-supplied URLs or paths. An optional GitHub proxy configured through
+  `EVERYTHING_GH_PROXY` / `GH_PROXY` is opt-in and therefore trusted for the GitHub metadata and
+  `es.exe` archive it serves; the Host still verifies the release digest when present, checks the
+  candidate's `-version` output, and refuses Everything installers unless the official
+  voidtools.com SHA-256 matches. Standard `HTTPS_PROXY` / `HTTP_PROXY` support relies on Node's
+  `NODE_USE_ENV_PROXY=1` startup switch and is equally opt-in.
 - **Winget.** Install and download invoke `winget` with fixed arguments for
   `voidtools.Everything` from the official `winget` source, after an in-UI confirmation for
   installs. They do not use a shell and do not accept user-supplied command arguments.
