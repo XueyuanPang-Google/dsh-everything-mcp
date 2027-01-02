@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { locateExe, isLoopbackAddress, cleanOutput, createActionHandler } from '../index.js';
+import { locateExe, isLoopbackAddress, isLoopbackHost, sameOriginIfPresent, cleanOutput, createActionHandler } from '../index.js';
 
 test('host UI helper detects loopback addresses and cleans winget output', () => {
   assert.equal(isLoopbackAddress('127.0.0.1'), true);
@@ -11,6 +11,18 @@ test('host UI helper detects loopback addresses and cleans winget output', () =>
   assert.equal(isLoopbackAddress(undefined), false);
   assert.equal(cleanOutput('\u001b[32mFound\u001b[0m\r\n\r\nInstalled  '), 'Found\nInstalled');
   assert.equal(locateExe({ candidates: ['Z:\\definitely-missing\\Everything.exe'], pathEnv: '' }), null);
+  assert.equal(isLoopbackHost('127.0.0.1:51921'), true);
+  assert.equal(isLoopbackHost('127.0.4.1:80'), true);
+  assert.equal(isLoopbackHost('localhost:51921'), true);
+  assert.equal(isLoopbackHost('[::1]:51921'), true);
+  assert.equal(isLoopbackHost('192.168.1.8:51921'), false);
+  assert.equal(isLoopbackHost('example.com'), false);
+  assert.equal(sameOriginIfPresent(undefined, '127.0.0.1:51921'), true);
+  assert.equal(sameOriginIfPresent('', '127.0.0.1:51921'), true);
+  assert.equal(sameOriginIfPresent('http://127.0.0.1:51921', '127.0.0.1:51921'), true);
+  assert.equal(sameOriginIfPresent('https://example.com', 'example.com:443'), true);
+  assert.equal(sameOriginIfPresent('http://example.com', '127.0.0.1:51921'), false);
+  assert.equal(sameOriginIfPresent('null', '127.0.0.1:51921'), false);
 });
 
 test('action route validates origin, method and action', async (t) => {
@@ -30,9 +42,18 @@ test('action route validates origin, method and action', async (t) => {
   assert.equal(body.platform, process.platform);
   assert.equal(typeof body.running, 'boolean');
   assert.equal(typeof body.installed, 'boolean');
+  assert.equal(body.local, true);
+
+  // Desktop forwards requests without Origin; that must be accepted.
+  const noOrigin = await fetch(url, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'status' }),
+  });
+  assert.equal(noOrigin.status, 200);
 
   const crossOrigin = await post({ action: 'status' }, { origin: 'http://example.com' });
   assert.equal(crossOrigin.status, 403);
+  const tooLarge = await post({ action: 'status', padding: 'x'.repeat(17000) });
+  assert.equal(tooLarge.status, 413);
   const invalid = await post({ action: 'npm-install-anything' });
   assert.equal(invalid.status, 400);
   const wrongMethod = await fetch(url, { method: 'GET', headers: { origin } });
@@ -72,17 +93,15 @@ test('client module registers slots and renders on a minimal React harness', asy
       bind() { return (key) => key; },
     },
     slots: {
-      inject(ownerKey, callback) { assert.ok(['plugins.detail.section', 'settings.section', 'plugins.bundle.activation'].includes(ownerKey)); return callback(); },
+      inject(ownerKey, callback) { assert.equal(ownerKey, 'settings.section'); return callback(); },
       register(options, component) { registrations.push({ options, component }); return () => {}; },
     },
   };
   plugin.apply(ctx);
   assert.equal(localeRegistered, true);
-  assert.deepEqual(registrations.map((entry) => entry.options.name), ['plugins.detail.section', 'settings.section', 'plugins.bundle.activation']);
-  assert.equal(registrations[0].options.id, 'everything-environment');
-  assert.equal(registrations[1].options.id, 'everything-search');
-  assert.equal(registrations[2].options.key, '@local/everything-mcp');
-  assert.equal(registrations[1].options.label(), 'settingsNav');
+  assert.deepEqual(registrations.map((entry) => entry.options.name), ['settings.section']);
+  assert.equal(registrations[0].options.id, 'everything-search');
+  assert.equal(registrations[0].options.label(), 'settingsNav');
 
   const render = (node) => {
     if (node === null || node === undefined || node === false || node === true) return '';
@@ -97,15 +116,9 @@ test('client module registers slots and renders on a minimal React harness', asy
     }
     return render(node.props?.children);
   };
-  const byName = Object.fromEntries(registrations.map((entry) => [entry.options.name, entry.component]));
   const t = (key) => key;
-  const detail = byName['plugins.detail.section'];
-  assert.equal(render(detail({ t, subject: { kind: 'bundle', pkg: { name: '@other/plugin' } } })), '');
-  const detailText = render(detail({ t, subject: { kind: 'bundle', pkg: { name: '@local/everything-mcp' } } }));
-  assert.match(detailText, /panelTitle/);
-  assert.match(detailText, /checking/);
-  const settingsText = render(byName['settings.section']({ t }));
+  const settingsText = render(registrations[0].component({ t }));
   assert.match(settingsText, /settingsTitle/);
-  const activationText = render(byName['plugins.bundle.activation']({ t, onDismiss() {}, onOpenDetails() {} }));
-  assert.match(activationText, /activationTitle/);
+  assert.match(settingsText, /panelTitle/);
+  assert.match(settingsText, /checking/);
 });

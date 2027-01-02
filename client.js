@@ -5,7 +5,6 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const { useCallback, useEffect, useRef, useState } = React;
     const NS = 'everythingUi';
-    const PACKAGE_NAME = '@local/everything-mcp';
     const ACTION_URL = '/everything-mcp/actions';
     const WEBSITE_URL = 'https://www.voidtools.com/';
     const DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
@@ -27,7 +26,7 @@ window.__ModuleLoader__.load({
         stoppedDesc: '启动 Everything 后即可搜索。',
         missingTitle: '未检测到 Everything',
         missingDesc: '还没安装 Everything，或它不在标准目录。可以一键安装，或前往官网下载页。',
-        missingCustom: '如果已安装在自定义目录，请设置环境变量 EVERYTHING_EXE_PATH 后重新检测。',
+        missingCustom: '如果已安装在自定义目录，请设置环境变量 EVERYTHING_EXE_PATH 并重启 DSH 后重新检测。',
         unsupportedTitle: '当前系统不是 Windows',
         unsupportedDesc: 'Everything 插件仅支持 Windows 10 / 11。',
         install: '一键安装 Everything',
@@ -283,6 +282,8 @@ window.__ModuleLoader__.load({
         case 'busy': return t('busy');
         case 'start-failed': return t('startFailed');
         case 'local-only': return t('localOnly');
+        case 'not-installed': return t('missingDesc');
+        case 'unsupported': return t('unsupportedDesc');
         default: return t('operationFailed') + (result.message ? ' ' + result.message : '');
       }
     }
@@ -356,6 +357,8 @@ window.__ModuleLoader__.load({
         actions.push(refreshButton(true));
       } else if (status.platform !== 'win32') {
         actions.push(refreshButton(false));
+      } else if (status.local === false) {
+        actions.push(refreshButton(false));
       } else if (status.running) {
         actions.push(refreshButton(false));
       } else if (status.installed) {
@@ -402,7 +405,8 @@ window.__ModuleLoader__.load({
       const notes = [];
       if (status && status.platform === 'win32' && !status.installed && !status.wingetAvailable) notes.push(t('wingetMissing'));
       if (status && status.platform === 'win32' && status.wingetAvailable) notes.push(t('downloadNote'));
-      if (status && status.platform === 'win32' && status.installed && !status.exePath) notes.push(t('missingCustom'));
+      if (status && status.platform === 'win32' && status.local !== false && status.installed && !status.exePath) notes.push(t('missingCustom'));
+      if (status && status.local === false) notes.push(t('localOnly'));
 
       return h('div', { className: 'everything-ui-card' },
         h('div', { className: 'everything-ui-head' },
@@ -453,13 +457,6 @@ window.__ModuleLoader__.load({
       return h(EverythingCard, { t, controller });
     }
 
-    function PluginDetailSection({ t, subject }) {
-      if (!subject || subject.kind !== 'bundle' || !subject.pkg || subject.pkg.name !== PACKAGE_NAME) return null;
-      return h(React.Fragment, null,
-        h('style', null, STYLE),
-        h('section', { className: 'everything-ui-section' }, h(CardWithHook, { t }))
-      );
-    }
 
     function SettingsPage({ t }) {
       return h(React.Fragment, null,
@@ -477,40 +474,17 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ActivationPrompt({ t, onDismiss, onOpenDetails }) {
-      const controller = useEverything();
-      if (controller.status && controller.status.running) return null;
-      return h(React.Fragment, null,
-        h('style', null, STYLE),
-        h('div', { className: 'everything-ui-activation' },
-          h('div', { className: 'everything-ui-activation-head' }, t('activationTitle')),
-          h(EverythingCard, { t, controller }),
-          h('div', { className: 'everything-ui-activation-actions' },
-            typeof onOpenDetails === 'function'
-              ? h('button', { type: 'button', className: 'everything-ui-btn', onClick: onOpenDetails }, t('openDetails'))
-              : null,
-            typeof onDismiss === 'function'
-              ? h('button', { type: 'button', className: 'everything-ui-btn', onClick: onDismiss }, t('dismiss'))
-              : null
-          )
-        )
-      );
-    }
 
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dict), 'everything-ui: locale');
-        ctx.slots.inject('plugins.detail.section', () => ctx.slots.register({
-          name: 'plugins.detail.section', id: 'everything-environment', order: 20, locale: NS
-        }, PluginDetailSection));
+        // settings.section is also rendered automatically on this bundle's Settings tab,
+        // so one registration covers both DSH Settings and the plugin page without duplicates.
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: 'everything-search', order: 35,
           label: () => ctx.locale.bind(NS)('settingsNav'), locale: NS
         }, SettingsPage));
-        ctx.slots.inject('plugins.bundle.activation', () => ctx.slots.register({
-          name: 'plugins.bundle.activation', key: PACKAGE_NAME, locale: NS
-        }, ActivationPrompt));
       }
     };
   }

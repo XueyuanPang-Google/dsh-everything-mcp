@@ -28,8 +28,8 @@ so the same source works on every Windows PC.
    github:XueyuanPang-Google/dsh-everything-mcp
    ```
 
-2. Make sure the new **Everything search** bundle is enabled in **Plugins**. The two rows it inserts
-   (`mcp-everything`, `skill-filesystem-everything`) appear immediately.
+2. Make sure the new **Everything search** bundle is enabled in **Plugins**. The three rows it inserts
+   (`mcp-everything`, `everything-ui`, `skill-filesystem-everything`) appear immediately.
 3. Open a **new session** — the tool list and the skill catalog are built per session.
 
 ### From a local clone
@@ -55,9 +55,10 @@ everything_version: 1.5.0.1424
 everything_installed: yes
 ```
 
-The **Everything search** bundle detail page and the DSH Settings page also show an
+The **Everything search** bundle's **Settings** tab and the DSH Settings page also show an
 **Everything environment** card with live status, official website/download links, one-click install or
-download through winget, and a start button when Everything is installed but not running.
+download through winget, and a start button when Everything is installed but not running. Install and
+download require winget, and these local actions only work on the machine running DSH.
 
 Then call `mcp__everything__search` with a query such as `ext:pdf` — a list of full paths
 should come back. The `everything-search` skill should be listed in the session's skill catalog.
@@ -91,7 +92,8 @@ should come back. The `everything-search` skill should be listed in the session'
 
 | Path | Purpose |
 |---|---|
-| `cordis.patch.yml` | Loader rows: the MCP client entry and the skill directory provider |
+| `cordis.patch.yml` | Loader rows: the MCP client entry, the UI Host bridge and the skill directory provider |
+| `index.js`, `client.js` | Host action bridge and DSH Web UI cards (bundle Settings tab and DSH Settings) |
 | `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies) |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled |
 | `skills/everything/` | The `everything-search` skill and its references |
@@ -132,8 +134,8 @@ Everything 索引。
    github:XueyuanPang-Google/dsh-everything-mcp
    ```
 
-2. 在 **插件** 页确认新增的 **Everything 搜索** 已启用。它插入的两行（`mcp-everything`、
-   `skill-filesystem-everything`）会立即出现。
+2. 在 **插件** 页确认新增的 **Everything 搜索** 已启用。它插入的三行（`mcp-everything`、
+   `everything-ui`、`skill-filesystem-everything`）会立即出现。
 3. 打开一个 **新会话**：工具列表和技能目录是按会话生成的。
 
 ### 通过本地克隆安装
@@ -158,8 +160,9 @@ everything_version: 1.5.0.1424
 everything_installed: yes
 ```
 
-**Everything 搜索** 扩展包的详情页和 DSH 设置页还会显示「Everything 环境」卡片：实时状态、官网/下载页链接、
-通过 winget 的一键安装/下载，以及已安装未运行时的启动按钮。
+**Everything 搜索** 扩展包详情页的「设置」标签页和 DSH 设置页还会显示「Everything 环境」卡片：实时状态、
+官网/下载页链接、通过 winget 的一键安装/下载，以及已安装未运行时的启动按钮。安装/下载依赖 winget，
+且这些本机操作只允许在运行 DSH 的电脑上执行。
 
 再调用 `mcp__everything__search` 搜索 `ext:pdf` 之类的条件，应返回带完整路径的结果列表，并且技能目录中
 能看到 `everything-search`。
@@ -188,7 +191,8 @@ everything_installed: yes
 
 | 路径 | 作用 |
 |---|---|
-| `cordis.patch.yml` | Loader 行：MCP 客户端条目与技能目录提供者 |
+| `cordis.patch.yml` | Loader 行：MCP 客户端条目、UI Host 桥与技能目录提供者 |
+| `index.js`、`client.js` | Host 操作桥与 DSH Web UI 卡片（扩展包设置标签页与 DSH 设置页） |
 | `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖） |
 | `server/bin/es.exe` | 随包附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其参考资料 |

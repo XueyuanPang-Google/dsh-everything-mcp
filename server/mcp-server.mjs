@@ -15,16 +15,21 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const SERVER_NAME = 'everything';
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.3.0';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-const ES_PATH = process.env.EVERYTHING_ES_PATH || path.join(HERE, 'bin', 'es.exe');
+const BUNDLED_ES_PATH = path.join(HERE, 'bin', 'es.exe');
+function esPath() {
+  return process.env.EVERYTHING_ES_PATH || BUNDLED_ES_PATH;
+}
 
-const EVERYTHING_EXE_CANDIDATES = [
-  process.env.EVERYTHING_EXE_PATH,
-  'C:\\Program Files\\Everything\\Everything.exe',
-  'C:\\Program Files (x86)\\Everything\\Everything.exe',
-].filter(Boolean);
+function exeCandidates() {
+  return [
+    process.env.EVERYTHING_EXE_PATH,
+    'C:\\Program Files\\Everything\\Everything.exe',
+    'C:\\Program Files (x86)\\Everything\\Everything.exe',
+  ].filter(Boolean);
+}
 
 const ES_TIMEOUT_MS = 30000;
 const EVERYTHING_DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
@@ -34,7 +39,7 @@ const MAX_OUTPUT_CHARS = 8000;
 
 /* ---------------------------------------------------------------- helpers */
 
-function locateEverythingExe({ candidates = EVERYTHING_EXE_CANDIDATES, pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
+function locateEverythingExe({ candidates = exeCandidates(), pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
   }
@@ -297,10 +302,11 @@ function requireQuery(query) {
 
 /** Run es.exe and turn its exit status into either text or a ToolError. */
 async function esQuery(args, { signal } = {}) {
-  if (!existsSync(ES_PATH)) {
-    throw new ToolError(`es.exe was not found at ${ES_PATH}. Set EVERYTHING_ES_PATH to the Everything command-line interface, or reinstall this plugin.`);
+  const currentEsPath = esPath();
+  if (!existsSync(currentEsPath)) {
+    throw new ToolError(`es.exe was not found at ${currentEsPath}. Set EVERYTHING_ES_PATH to the Everything command-line interface, or reinstall this plugin.`);
   }
-  const result = await run(ES_PATH, args, { signal });
+  const result = await run(currentEsPath, args, { signal });
   if (result.failure === 'cancelled') {
     throw new ToolError('The Everything command was cancelled.');
   }
@@ -555,19 +561,20 @@ async function toolCli(input, context = {}) {
 
 async function toolStatus(input, context = {}) {
   const exe = locateEverythingExe();
-  const esExists = existsSync(ES_PATH);
+  const currentEsPath = esPath();
+  const esExists = existsSync(currentEsPath);
   const lines = [
     `everything_exe: ${exe ?? 'not found (standard locations or PATH)'}`,
-    `es_path: ${ES_PATH}${esExists ? '' : ' (missing)'}`,
+    `es_path: ${currentEsPath}${esExists ? '' : ' (missing)'}`,
   ];
   let running = null;
 
   if (esExists) {
-    const esVersion = await run(ES_PATH, ['-version'], { timeoutMs: 15000, signal: context.signal });
+    const esVersion = await run(currentEsPath, ['-version'], { timeoutMs: 15000, signal: context.signal });
     const versionText = esVersion.stdout.toString('utf8').trim();
     lines.push(`es_version: ${versionText !== '' ? versionText.split(/\r?\n/)[0] : `unavailable (exit ${esVersion.code})`}`);
 
-    const everythingVersion = await run(ES_PATH, ['-get-everything-version'], { timeoutMs: 15000, signal: context.signal });
+    const everythingVersion = await run(currentEsPath, ['-get-everything-version'], { timeoutMs: 15000, signal: context.signal });
     const everythingText = everythingVersion.stdout.toString('utf8').trim();
     if (everythingVersion.ok && everythingText !== '') {
       running = true;

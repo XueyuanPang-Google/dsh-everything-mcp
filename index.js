@@ -8,15 +8,20 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTE_PATH = '/everything-mcp/actions';
-const ES_PATH = process.env.EVERYTHING_ES_PATH || path.join(HERE, 'server', 'bin', 'es.exe');
+const BUNDLED_ES_PATH = path.join(HERE, 'server', 'bin', 'es.exe');
+function esPath() {
+  return process.env.EVERYTHING_ES_PATH || BUNDLED_ES_PATH;
+}
 const DOWNLOAD_DIR = path.join(os.homedir(), 'Downloads', 'Everything');
 const WEBSITE_URL = 'https://www.voidtools.com/';
 const DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
-const EXE_CANDIDATES = [
-  process.env.EVERYTHING_EXE_PATH,
-  'C:\\Program Files\\Everything\\Everything.exe',
-  'C:\\Program Files (x86)\\Everything\\Everything.exe',
-].filter(Boolean);
+function exeCandidates() {
+  return [
+    process.env.EVERYTHING_EXE_PATH,
+    'C:\\Program Files\\Everything\\Everything.exe',
+    'C:\\Program Files (x86)\\Everything\\Everything.exe',
+  ].filter(Boolean);
+}
 const ACTIONS = new Set(['status', 'install', 'download', 'start']);
 
 function delay(ms) {
@@ -38,7 +43,7 @@ export function cleanOutput(text) {
     .trim();
 }
 
-export function locateExe({ candidates = EXE_CANDIDATES, pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
+export function locateExe({ candidates = exeCandidates(), pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
   for (const candidate of candidates) {
     if (candidate && existsSync(candidate)) return candidate;
   }
@@ -55,7 +60,54 @@ export function isLoopbackAddress(address) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-function runCommand(program, args, { timeoutMs = 30000 } = {}) {
+/** Whether a Host header names a loopback authority (desktop forwarding uses the local target host). */
+export function isLoopbackHost(hostHeader) {
+  if (typeof hostHeader !== 'string' || hostHeader.trim() === '') return false;
+  try {
+    const hostname = new URL('http://' + hostHeader).hostname.toLowerCase();
+    return hostname === 'localhost' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Desktop forwarding removes Origin; when an Origin is present it must match Host after WHATWG normalization. */
+export function sameOriginIfPresent(origin, hostHeader) {
+  if (typeof origin !== 'string' || origin === '') return true;
+  if (typeof hostHeader !== 'string' || hostHeader === '') return false;
+  try {
+    const originUrl = new URL(origin);
+    if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false;
+    const expected = new URL(originUrl.protocol + '//' + hostHeader);
+    return originUrl.host === expected.host;
+  } catch {
+    return false;
+  }
+}
+
+function redactStatus(status) {
+  const safe = { ...status, local: false };
+  delete safe.exePath;
+  delete safe.esPath;
+  delete safe.wingetPath;
+  delete safe.downloadDir;
+  delete safe.esError;
+  return safe;
+}
+
+function terminateProcessTree(child) {
+  if (!child || !child.pid) return;
+  if (process.platform === 'win32') {
+    try {
+      const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      killer.on('error', () => {});
+      killer.unref();
+    } catch { /* fall back to child.kill below */ }
+  }
+  try { child.kill(); } catch { /* already gone */ }
+}
+
+function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {}) {
   return new Promise((resolve) => {
     let child;
     try {
@@ -68,26 +120,36 @@ function runCommand(program, args, { timeoutMs = 30000 } = {}) {
     let stderr = '';
     let settled = false;
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      try { child.kill(); } catch { /* already gone */ }
-    }, timeoutMs);
+    let forceTimer = null;
     const finish = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (forceTimer !== null) clearTimeout(forceTimer);
       resolve(result);
     };
+    const terminate = (failure) => {
+      terminateProcessTree(child);
+      try { child.stdout?.destroy(); } catch { /* ignore */ }
+      try { child.stderr?.destroy(); } catch { /* ignore */ }
+      if (forceTimer === null) {
+        forceTimer = setTimeout(() => finish({ ok: false, code: null, stdout, stderr, failure }), 2000);
+      }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      terminate(`timed out after ${timeoutMs} ms`);
+    }, timeoutMs);
     if (child.stdout) {
       child.stdout.setEncoding('utf8');
       child.stdout.on('data', (chunk) => {
-        stdout = (stdout + chunk).slice(-200000);
+        stdout = (stdout + chunk).slice(-maxOutput);
       });
     }
     if (child.stderr) {
       child.stderr.setEncoding('utf8');
       child.stderr.on('data', (chunk) => {
-        stderr = (stderr + chunk).slice(-200000);
+        stderr = (stderr + chunk).slice(-maxOutput);
       });
     }
     child.on('error', (error) => finish({
@@ -104,26 +166,29 @@ function runCommand(program, args, { timeoutMs = 30000 } = {}) {
 }
 
 async function findWinget() {
-  const where = await runCommand('where.exe', ['winget'], { timeoutMs: 8000 });
+  const whereExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'where.exe');
+  const where = await runCommand(existsSync(whereExe) ? whereExe : 'where.exe', ['winget'], { timeoutMs: 8000 });
   if (where.ok) {
     const found = firstLine(where.stdout);
     if (found) return found;
   }
-  const alias = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'winget.exe');
+  if (!process.env.LOCALAPPDATA) return null;
+  const alias = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'winget.exe');
   return existsSync(alias) ? alias : null;
 }
 
 export async function getStatus() {
   const exePath = locateExe();
-  const esExists = existsSync(ES_PATH);
+  const currentEsPath = esPath();
+  const esExists = existsSync(currentEsPath);
   let esVersion = null;
   let esError = null;
   let everythingVersion = null;
   let running = false;
   if (esExists) {
-    const version = await runCommand(ES_PATH, ['-version'], { timeoutMs: 8000 });
+    const version = await runCommand(currentEsPath, ['-version'], { timeoutMs: 8000 });
     if (version.ok) esVersion = firstLine(version.stdout);
-    const current = await runCommand(ES_PATH, ['-get-everything-version'], { timeoutMs: 8000 });
+    const current = await runCommand(currentEsPath, ['-get-everything-version'], { timeoutMs: 8000 });
     const value = firstLine(current.stdout);
     if (current.ok && value) {
       running = true;
@@ -139,7 +204,7 @@ export async function getStatus() {
     running,
     exePath,
     everythingVersion,
-    esPath: ES_PATH,
+    esPath: currentEsPath,
     esExists,
     esVersion,
     esError,
@@ -192,23 +257,29 @@ async function installEverything() {
   if (!before.wingetPath) {
     return { ok: false, code: 'winget-missing', message: 'winget was not found on this machine. Use the official download page instead.', status: before };
   }
-  return withBusy('install', async () => {
+  const outcome = await withBusy('install', async () => {
     const result = await runCommand(before.wingetPath, [
       'install', '--id', 'voidtools.Everything', '--exact', '--source', 'winget',
       '--accept-package-agreements', '--accept-source-agreements', '--silent', '--disable-interactivity',
     ], { timeoutMs: 300000 });
-    const after = await getStatus();
-    const output = cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-4000);
-    const ok = result.ok || after.installed;
     return {
-      ok,
-      code: ok ? undefined : 'winget-failed',
-      message: ok ? 'Everything installation finished.' : `winget install failed${result.failure ? `: ${result.failure}` : ` (exit ${result.code})`}.`,
+      ok: result.ok,
       exitCode: result.code,
-      output,
-      status: after,
+      failure: result.failure,
+      output: cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-4000),
     };
   });
+  if (outcome.code === 'busy') return outcome;
+  const after = await getStatus();
+  const ok = outcome.ok || after.installed;
+  return {
+    ok,
+    code: ok ? undefined : 'winget-failed',
+    message: ok ? 'Everything installation finished.' : `winget install failed${outcome.failure ? `: ${outcome.failure}` : ` (exit ${outcome.exitCode})`}.`,
+    exitCode: outcome.exitCode,
+    output: outcome.output,
+    status: after,
+  };
 }
 
 async function downloadEverything() {
@@ -219,7 +290,7 @@ async function downloadEverything() {
   if (!before.wingetPath) {
     return { ok: false, code: 'winget-missing', message: 'winget was not found on this machine. Use the official download page instead.', status: before };
   }
-  return withBusy('download', async () => {
+  const outcome = await withBusy('download', async () => {
     await mkdir(DOWNLOAD_DIR, { recursive: true });
     const previous = new Map((await listDownloadFiles()).map((file) => [file.name, file.size]));
     const result = await runCommand(before.wingetPath, [
@@ -228,18 +299,50 @@ async function downloadEverything() {
     ], { timeoutMs: 180000 });
     const files = await listDownloadFiles();
     const newFiles = files.filter((file) => !previous.has(file.name) || previous.get(file.name) !== file.size);
-    const output = cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-3000);
-    const ok = result.ok && files.length > 0;
     return {
-      ok,
-      code: ok ? undefined : 'winget-failed',
-      message: ok ? 'Everything installer downloaded.' : `winget download failed${result.failure ? `: ${result.failure}` : ` (exit ${result.code})`}.`,
+      ok: result.ok,
       exitCode: result.code,
-      output,
-      downloadDir: DOWNLOAD_DIR,
-      files: newFiles.length > 0 ? newFiles : files,
-      status: await getStatus(),
+      failure: result.failure,
+      output: cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-3000),
+      files,
+      newFiles,
     };
+  });
+  if (outcome.code === 'busy') return outcome;
+  const files = outcome.files ?? [];
+  const ok = outcome.ok && files.length > 0;
+  return {
+    ok,
+    code: ok ? undefined : 'winget-failed',
+    message: ok ? 'Everything installer downloaded.' : `winget download failed${outcome.failure ? `: ${outcome.failure}` : ` (exit ${outcome.exitCode})`}.`,
+    exitCode: outcome.exitCode,
+    output: outcome.output,
+    downloadDir: DOWNLOAD_DIR,
+    files: (outcome.newFiles?.length ?? 0) > 0 ? outcome.newFiles : files,
+    status: await getStatus(),
+  };
+}
+
+function launchDetached(exe) {
+  return new Promise((resolve) => {
+    let child;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    try {
+      child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false });
+    } catch (error) {
+      finish({ ok: false, message: String(error?.message ?? error) });
+      return;
+    }
+    child.once('error', (error) => finish({ ok: false, message: String(error?.message ?? error) }));
+    child.once('spawn', () => {
+      child.unref();
+      finish({ ok: true });
+    });
   });
 }
 
@@ -248,24 +351,23 @@ async function startEverything() {
   if (!exe) {
     return { ok: false, code: 'not-installed', message: 'Everything is not installed.', status: await getStatus() };
   }
-  try {
-    const child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: false });
-    child.on('error', () => {});
-    child.unref();
-  } catch (error) {
-    return { ok: false, code: 'spawn-failed', message: `Could not start Everything: ${error?.message ?? error}`, status: await getStatus() };
-  }
-  let status = await getStatus();
-  for (let i = 0; i < 8 && !status.running; i += 1) {
-    await delay(500);
-    status = await getStatus();
-  }
-  return {
-    ok: status.running,
-    code: status.running ? undefined : 'start-failed',
-    message: status.running ? 'Everything started.' : 'Everything was launched, but its index is not reachable yet. Try checking again in a moment.',
-    status,
-  };
+  return withBusy('start', async () => {
+    const launched = await launchDetached(exe);
+    if (!launched.ok) {
+      return { ok: false, code: 'spawn-failed', message: `Could not start Everything: ${launched.message}`, status: await getStatus() };
+    }
+    let status = await getStatus();
+    for (let i = 0; i < 8 && !status.running; i += 1) {
+      await delay(500);
+      status = await getStatus();
+    }
+    return {
+      ok: status.running,
+      code: status.running ? undefined : 'start-failed',
+      message: status.running ? 'Everything started.' : 'Everything was launched, but its index is not reachable yet. Try checking again in a moment.',
+      status,
+    };
+  });
 }
 
 export async function handleAction(action) {
@@ -278,51 +380,61 @@ export async function handleAction(action) {
 
 export function createActionHandler() {
   return async function handle(req, res) {
-    const send = (statusCode, payload) => {
-      if (res.writableEnded) return;
+    const send = (statusCode, payload, extraHeaders = {}) => {
+      if (res.writableEnded || res.destroyed) return;
       const body = JSON.stringify(payload);
       res.writeHead(statusCode, {
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
         'content-length': Buffer.byteLength(body),
+        ...extraHeaders,
       });
       res.end(body);
     };
     if (req.method !== 'POST') {
-      send(405, { ok: false, code: 'method-not-allowed', message: 'POST required.' });
+      send(405, { ok: false, code: 'method-not-allowed', message: 'POST required.' }, { allow: 'POST' });
       return;
     }
     try {
-      const origin = req.headers.origin;
-      const host = req.headers.host;
-      if (!origin || !host) {
-        send(403, { ok: false, code: 'forbidden', message: 'Missing origin.' });
+      const host = typeof req.headers.host === 'string' ? req.headers.host : '';
+      if (host === '') {
+        send(400, { ok: false, code: 'bad-host', message: 'Missing Host header.' });
         return;
       }
-      let originUrl;
-      try { originUrl = new URL(origin); } catch {
-        send(403, { ok: false, code: 'forbidden', message: 'Invalid origin.' });
-        return;
-      }
-      if (originUrl.host.toLowerCase() !== String(host).toLowerCase()) {
+      // Desktop forwards requests with Origin removed; the web server's own trust fence handles
+      // authenticated browser requests, so only a present Origin is checked for normalization.
+      if (!sameOriginIfPresent(req.headers.origin, host)) {
         send(403, { ok: false, code: 'forbidden', message: 'Cross-origin requests are not allowed.' });
         return;
       }
-      const contentType = String(req.headers['content-type'] || '').toLowerCase();
-      if (!contentType.startsWith('application/json')) {
-        send(415, { ok: false, code: 'unsupported-media-type', message: 'Use application/json.' });
+      if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+        send(403, { ok: false, code: 'forbidden', message: 'Cross-site requests are not allowed.' });
         return;
       }
-      let body = '';
+      const mediaType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      if (mediaType !== 'application/json') {
+        send(415, { ok: false, code: 'unsupported-media-type', message: 'Use application/json.' }, { connection: 'close' });
+        return;
+      }
+      const declaredLength = Number(req.headers['content-length']);
+      if (Number.isFinite(declaredLength) && declaredLength > 16384) {
+        send(413, { ok: false, code: 'payload-too-large', message: 'Request body is too large.' }, { connection: 'close' });
+        return;
+      }
+      const chunks = [];
+      let size = 0;
       for await (const chunk of req) {
-        body += chunk;
-        if (Buffer.byteLength(body, 'utf8') > 16384) {
-          send(413, { ok: false, code: 'payload-too-large', message: 'Request body is too large.' });
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > 16384) {
+          send(413, { ok: false, code: 'payload-too-large', message: 'Request body is too large.' }, { connection: 'close' });
           return;
         }
+        chunks.push(buffer);
       }
       let payload;
-      try { payload = JSON.parse(body); } catch {
+      try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {
         send(400, { ok: false, code: 'invalid-json', message: 'Request body is not valid JSON.' });
         return;
       }
@@ -331,14 +443,17 @@ export function createActionHandler() {
         send(400, { ok: false, code: 'invalid-action', message: 'Unknown action.' });
         return;
       }
-      if (action !== 'status' && !isLoopbackAddress(req.socket.remoteAddress)) {
+      const local = isLoopbackHost(host);
+      if (action !== 'status' && !local) {
         send(403, { ok: false, code: 'local-only', message: 'This action is only available from the local machine.' });
         return;
       }
-      const result = await handleAction(action);
+      let result = await handleAction(action);
+      if (action === 'status') result = { ...(local ? result : redactStatus(result)), local };
       send(200, result);
     } catch (error) {
-      send(500, { ok: false, code: 'internal', message: String(error?.message ?? error) });
+      console.error('[everything-mcp] action failed:', error);
+      send(500, { ok: false, code: 'internal', message: 'Unexpected error while handling the Everything action.' });
     }
   };
 }
