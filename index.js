@@ -10,17 +10,41 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUTE_PATH = '/everything-mcp/actions';
 const BUNDLED_ES_PATH = path.join(HERE, 'server', 'bin', 'es.exe');
 function esPath() {
-  return process.env.EVERYTHING_ES_PATH || BUNDLED_ES_PATH;
+  const configured = typeof process.env.EVERYTHING_ES_PATH === 'string' ? process.env.EVERYTHING_ES_PATH.trim() : '';
+  return configured || BUNDLED_ES_PATH;
 }
-const DOWNLOAD_DIR = path.join(os.homedir(), 'Downloads', 'Everything');
 const WEBSITE_URL = 'https://www.voidtools.com/';
 const DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
-function exeCandidates() {
+const DOWNLOAD_FOLDER_NAME = 'Everything';
+const DOWNLOADS_KNOWN_FOLDER_GUID = '{374DE290-123F-4565-9164-39C4925E467B}';
+const USER_SHELL_FOLDERS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
+const SHELL_FOLDERS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders';
+const STATUS_CACHE_TTL_MS = 2000;
+const WINGET_CACHE_TTL_MS = 60000;
+const DOWNLOAD_DIR_CACHE_TTL_MS = 60000;
+
+let statusCache = null;
+let statusInflight = null;
+let wingetCache = null;
+let wingetInflight = null;
+let downloadDirCache = null;
+let downloadDirInflight = null;
+
+export function resetHostCaches() {
+  statusCache = null;
+  statusInflight = null;
+  wingetCache = null;
+  wingetInflight = null;
+  downloadDirCache = null;
+  downloadDirInflight = null;
+}
+
+function exeCandidates(env = process.env) {
   return [
-    process.env.EVERYTHING_EXE_PATH,
+    env.EVERYTHING_EXE_PATH,
     'C:\\Program Files\\Everything\\Everything.exe',
     'C:\\Program Files (x86)\\Everything\\Everything.exe',
-  ].filter(Boolean);
+  ].map((candidate) => (typeof candidate === 'string' ? candidate.trim() : candidate)).filter(Boolean);
 }
 const ACTIONS = new Set(['status', 'install', 'download', 'start']);
 
@@ -43,17 +67,36 @@ export function cleanOutput(text) {
     .trim();
 }
 
-export function locateExe({ candidates = exeCandidates(), pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
-  for (const candidate of candidates) {
-    if (candidate && existsSync(candidate)) return candidate;
+/** PATH entries to search: trim quotes, ignore empty and relative entries (they would resolve against the process cwd). */
+export function pathSearchDirs(pathEnv) {
+  const dirs = [];
+  for (const rawDir of String(pathEnv ?? '').split(path.delimiter)) {
+    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1').trim();
+    if (dir === '' || !path.isAbsolute(dir)) continue;
+    dirs.push(dir);
   }
-  for (const rawDir of pathEnv.split(path.delimiter)) {
-    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1');
-    if (dir === '') continue;
+  return dirs;
+}
+
+export function locateExe({ candidates, pathEnv, env = process.env } = {}) {
+  const list = candidates ?? exeCandidates(env);
+  for (const candidate of list) {
+    if (typeof candidate === 'string' && candidate !== '' && existsSync(candidate)) return candidate;
+  }
+  const rawPath = pathEnv ?? (env.PATH || env.Path || '');
+  for (const dir of pathSearchDirs(rawPath)) {
     const candidate = path.join(dir, 'Everything.exe');
     if (existsSync(candidate)) return candidate;
   }
   return null;
+}
+
+/** Absolute path of a Windows system tool; never resolved through a relative PATH or cwd. */
+function systemTool(name, env = process.env, exists = existsSync) {
+  const root = typeof env.SystemRoot === 'string' ? env.SystemRoot.trim() : '';
+  if (root === '' || !path.win32.isAbsolute(root)) return null;
+  const candidate = path.win32.join(root, 'System32', name);
+  return exists(candidate) ? candidate : null;
 }
 
 export function isLoopbackAddress(address) {
@@ -98,11 +141,14 @@ function redactStatus(status) {
 function terminateProcessTree(child) {
   if (!child || !child.pid) return;
   if (process.platform === 'win32') {
-    try {
-      const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-      killer.on('error', () => {});
-      killer.unref();
-    } catch { /* fall back to child.kill below */ }
+    const taskkill = systemTool('taskkill.exe');
+    if (taskkill) {
+      try {
+        const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        killer.on('error', () => {});
+        killer.unref();
+      } catch { /* fall back to child.kill below */ }
+    }
   }
   try { child.kill(); } catch { /* already gone */ }
 }
@@ -165,30 +211,145 @@ function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {
   });
 }
 
-async function findWinget() {
-  const whereExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'where.exe');
-  const where = await runCommand(existsSync(whereExe) ? whereExe : 'where.exe', ['winget'], { timeoutMs: 8000 });
-  if (where.ok) {
-    const found = firstLine(where.stdout);
-    if (found) return found;
+/** Resolve winget.exe, caching the probe so polling status does not spawn where.exe every time. */
+export async function findWinget({ env = process.env, run = runCommand, exists = existsSync, fresh = false, now = Date.now, ttlMs = WINGET_CACHE_TTL_MS } = {}) {
+  if (!fresh) {
+    if (wingetCache && now() < wingetCache.expiresAt) return wingetCache.value;
+    if (wingetInflight) return wingetInflight;
   }
-  if (!process.env.LOCALAPPDATA) return null;
-  const alias = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'winget.exe');
-  return existsSync(alias) ? alias : null;
+  const probe = (async () => {
+    const whereExe = systemTool('where.exe', env, exists);
+    if (whereExe) {
+      const where = await run(whereExe, ['winget'], { timeoutMs: 8000 });
+      if (where.ok) {
+        const found = (firstLine(where.stdout) ?? '').trim();
+        if (found !== '' && path.win32.isAbsolute(found) && exists(found)) return found;
+      }
+    }
+    const local = typeof env.LOCALAPPDATA === 'string' ? env.LOCALAPPDATA.trim() : '';
+    if (local === '' || !path.win32.isAbsolute(local)) return null;
+    const alias = path.win32.join(local, 'Microsoft', 'WindowsApps', 'winget.exe');
+    return exists(alias) ? alias : null;
+  })();
+  wingetInflight = probe;
+  try {
+    const value = await probe;
+    if (wingetInflight === probe) wingetCache = { value, expiresAt: now() + ttlMs };
+    return value;
+  } finally {
+    if (wingetInflight === probe) wingetInflight = null;
+  }
 }
 
-export async function getStatus() {
-  const exePath = locateExe();
-  const currentEsPath = esPath();
-  const esExists = existsSync(currentEsPath);
+/** Expand %VAR% references using a case-insensitive Windows-style environment lookup. */
+export function expandEnvVariables(value, env = process.env) {
+  return String(value ?? '').replace(/%([^%]+)%/g, (match, name) => {
+    const wanted = String(name).toLowerCase();
+    for (const [key, entry] of Object.entries(env)) {
+      if (key.toLowerCase() === wanted && typeof entry === 'string' && entry !== '') return entry;
+    }
+    return match;
+  });
+}
+
+/** Extract a REG_SZ / REG_EXPAND_SZ value from `reg query` output. */
+export function parseRegQueryValue(text, valueName) {
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.length <= valueName.length) continue;
+    if (trimmed.slice(0, valueName.length).toLowerCase() !== valueName.toLowerCase()) continue;
+    const rest = trimmed.slice(valueName.length);
+    if (!/^\s/.test(rest)) continue;
+    const match = /^\s+REG_[A-Z0-9_]+\s+(.+)$/i.exec(rest);
+    if (!match) continue;
+    const data = match[1].trim();
+    if (data !== '') return data;
+  }
+  return null;
+}
+
+/** Windows Known Folder for Downloads (honours OneDrive / folder redirection); null when unavailable. */
+async function resolveKnownDownloadsFolder({ env = process.env, run = runCommand, exists = existsSync } = {}) {
+  const regExe = systemTool('reg.exe', env, exists);
+  if (regExe) {
+    for (const [key, expand] of [[USER_SHELL_FOLDERS_KEY, true], [SHELL_FOLDERS_KEY, false]]) {
+      const result = await run(regExe, ['query', key, '/v', DOWNLOADS_KNOWN_FOLDER_GUID], { timeoutMs: 5000 });
+      if (!result.ok) continue;
+      const raw = parseRegQueryValue(result.stdout, DOWNLOADS_KNOWN_FOLDER_GUID);
+      if (!raw) continue;
+      const value = (expand ? expandEnvVariables(raw, env) : raw).trim();
+      // A replacement character means reg.exe emitted the path in the OEM code page;
+      // fall through to the UTF-8 PowerShell reader instead of using a garbled path.
+      if (value === '' || value.includes('%') || value.includes('\uFFFD') || !path.win32.isAbsolute(value)) continue;
+      return value;
+    }
+  }
+  return resolveDownloadsFolderViaPowerShell({ env, run, exists });
+}
+
+/** UTF-8-safe fallback reader for non-ASCII profile paths that reg.exe garbles. */
+async function resolveDownloadsFolderViaPowerShell({ env = process.env, run = runCommand, exists = existsSync } = {}) {
+  const psExe = systemTool(path.win32.join('WindowsPowerShell', 'v1.0', 'powershell.exe'), env, exists);
+  if (!psExe) return null;
+  const script = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; [Environment]::ExpandEnvironmentVariables([string][Microsoft.Win32.Registry]::GetValue('${USER_SHELL_FOLDERS_KEY}','${DOWNLOADS_KNOWN_FOLDER_GUID}'))`;
+  const result = await run(psExe, ['-NoProfile', '-NonInteractive', '-Command', script], { timeoutMs: 8000 });
+  if (!result.ok) return null;
+  const value = (firstLine(result.stdout) ?? '').trim();
+  if (value === '' || value.includes('%') || value.includes('\uFFFD') || !path.win32.isAbsolute(value)) return null;
+  return value;
+}
+
+/** Resolve the installer folder under the user's known Downloads folder, falling back to homedir\\Downloads. */
+export async function resolveDownloadDir({ fresh = false, now = Date.now, ttlMs = DOWNLOAD_DIR_CACHE_TTL_MS, env = process.env, platform = process.platform, run = runCommand, exists = existsSync, homedir } = {}) {
+  if (!fresh) {
+    if (downloadDirCache && now() < downloadDirCache.expiresAt) return downloadDirCache.value;
+    if (downloadDirInflight) return downloadDirInflight;
+  }
+  const probe = (async () => {
+    const home = homedir ?? os.homedir();
+    if (platform !== 'win32') return path.join(home, 'Downloads', DOWNLOAD_FOLDER_NAME);
+    try {
+      const known = await resolveKnownDownloadsFolder({ env, run, exists });
+      if (known) return path.win32.join(known, DOWNLOAD_FOLDER_NAME);
+    } catch { /* fall through to the profile default */ }
+    return path.win32.join(home, 'Downloads', DOWNLOAD_FOLDER_NAME);
+  })();
+  downloadDirInflight = probe;
+  try {
+    const value = await probe;
+    if (downloadDirInflight === probe) downloadDirCache = { value, expiresAt: now() + ttlMs };
+    return value;
+  } finally {
+    if (downloadDirInflight === probe) downloadDirInflight = null;
+  }
+}
+
+let busyAction = null;
+
+function presentStatus(snapshot) {
+  return { ...snapshot, busy: busyAction };
+}
+
+async function probeStatus(options = {}) {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const exists = options.exists ?? existsSync;
+  const run = options.run ?? runCommand;
+  const locate = options.locateExe ?? locateExe;
+  const resolveEsPath = options.resolveEsPath ?? esPath;
+  const findWingetFn = options.findWinget ?? findWinget;
+  const resolveDir = options.resolveDownloadDir ?? resolveDownloadDir;
+  const exePath = locate({ env });
+  const currentEsPath = resolveEsPath();
+  const esExists = exists(currentEsPath);
   let esVersion = null;
   let esError = null;
   let everythingVersion = null;
   let running = false;
   if (esExists) {
-    const version = await runCommand(currentEsPath, ['-version'], { timeoutMs: 8000 });
+    const version = await run(currentEsPath, ['-version'], { timeoutMs: 8000 });
     if (version.ok) esVersion = firstLine(version.stdout);
-    const current = await runCommand(currentEsPath, ['-get-everything-version'], { timeoutMs: 8000 });
+    const current = await run(currentEsPath, ['-get-everything-version'], { timeoutMs: 8000 });
     const value = firstLine(current.stdout);
     if (current.ok && value) {
       running = true;
@@ -197,9 +358,10 @@ export async function getStatus() {
       esError = firstLine(current.stderr) || current.failure || `es.exe exit ${current.code}`;
     }
   }
-  const winget = process.platform === 'win32' ? await findWinget() : null;
+  const winget = platform === 'win32' ? await findWingetFn({ env, run, exists }) : null;
+  const downloadDir = options.downloadDir ?? await resolveDir({ env, platform, run, exists });
   return {
-    platform: process.platform,
+    platform,
     installed: Boolean(exePath) || running,
     running,
     exePath,
@@ -210,18 +372,32 @@ export async function getStatus() {
     esError,
     wingetAvailable: Boolean(winget),
     wingetPath: winget,
-    downloadDir: DOWNLOAD_DIR,
+    downloadDir,
     websiteUrl: WEBSITE_URL,
     downloadUrl: DOWNLOAD_URL,
-    busy: busyAction,
   };
 }
 
-let busyAction = null;
+export async function getStatus(options = {}) {
+  const { fresh = false, allowStale = false, ttlMs = STATUS_CACHE_TTL_MS, now = Date.now } = options;
+  if (!fresh) {
+    if (statusCache && (allowStale || now() < statusCache.expiresAt)) return presentStatus(statusCache.value);
+    if (statusInflight) return presentStatus(await statusInflight);
+  }
+  const probe = probeStatus(options);
+  statusInflight = probe;
+  try {
+    const value = await probe;
+    if (statusInflight === probe) statusCache = { value, expiresAt: now() + ttlMs };
+    return presentStatus(value);
+  } finally {
+    if (statusInflight === probe) statusInflight = null;
+  }
+}
 
 async function withBusy(name, operation) {
   if (busyAction !== null) {
-    return { ok: false, code: 'busy', message: `Another Everything operation is still running: ${busyAction}.`, status: await getStatus() };
+    return { ok: false, code: 'busy', message: `Another Everything operation is still running: ${busyAction}.`, status: await getStatus({ allowStale: true }) };
   }
   busyAction = name;
   try {
@@ -231,13 +407,13 @@ async function withBusy(name, operation) {
   }
 }
 
-async function listDownloadFiles() {
+export async function listDownloadFiles(dir) {
   try {
-    const entries = await readdir(DOWNLOAD_DIR, { withFileTypes: true });
+    const entries = await readdir(dir, { withFileTypes: true });
     const files = [];
     for (const entry of entries) {
       if (!entry.isFile()) continue;
-      const info = await stat(path.join(DOWNLOAD_DIR, entry.name));
+      const info = await stat(path.join(dir, entry.name));
       files.push({ name: entry.name, size: info.size });
     }
     return files;
@@ -246,80 +422,143 @@ async function listDownloadFiles() {
   }
 }
 
-async function installEverything() {
-  if (process.platform !== 'win32') {
-    return { ok: false, code: 'unsupported', message: 'Everything can only be installed on Windows.', status: await getStatus() };
+const WINGET_INSTALL_BASE_ARGS = [
+  'install', '--id', 'voidtools.Everything', '--exact', '--source', 'winget',
+  '--accept-package-agreements', '--accept-source-agreements',
+];
+const WINGET_INSTALL_OPTIONAL_FLAGS = ['--silent', '--disable-interactivity'];
+const WINGET_DOWNLOAD_BASE_ARGS = ['download', '--id', 'voidtools.Everything', '--exact', '--source', 'winget'];
+const WINGET_DOWNLOAD_OPTIONAL_FLAGS = ['--disable-interactivity'];
+
+/** Recognize winget errors that mean an optional flag is not supported by this (older) winget. */
+export function isUnsupportedWingetFlagOutput(text) {
+  const output = String(text ?? '');
+  if (!/--silent\b|--disable-interactivity\b/i.test(output)) return false;
+  return /unrecognized|unknown\s+(?:option|argument|command)|not\s+recognized|invalid\s+(?:option|argument|command)|unsupported|unexpected\s+(?:option|argument)|无法识别|无法辨认|未知(?:的)?(?:选项|参数|命令)|无效(?:的)?(?:选项|参数|命令)|不支持/i.test(output);
+}
+
+/** Run a winget command, dropping optional flags one by one when an older winget rejects them. */
+export async function runWingetCompat(run, program, baseArgs, optionalFlags = [], runOptions = {}) {
+  const flags = [...optionalFlags];
+  const attempts = [];
+  let lastResult = null;
+  let usedFlags = flags;
+  for (let count = flags.length; count >= 0; count -= 1) {
+    usedFlags = flags.slice(0, count);
+    const result = await run(program, [...baseArgs, ...usedFlags], runOptions);
+    attempts.push({ ok: Boolean(result.ok), code: result.code ?? null, flags: [...usedFlags] });
+    lastResult = result;
+    if (result.ok || count === 0) break;
+    const diagnostic = `${result.stdout ?? ''}\n${result.stderr ?? ''}\n${result.failure ?? ''}`;
+    if (!isUnsupportedWingetFlagOutput(diagnostic)) break;
   }
-  const before = await getStatus();
+  const omittedFlags = flags.filter((flag) => !usedFlags.includes(flag));
+  return {
+    ok: Boolean(lastResult?.ok),
+    code: lastResult?.code ?? null,
+    stdout: lastResult?.stdout ?? '',
+    stderr: lastResult?.stderr ?? '',
+    failure: lastResult?.failure,
+    attempts,
+    omittedFlags,
+    degraded: omittedFlags.length > 0,
+  };
+}
+
+/** Install only counts as success when winget exits cleanly AND Everything is detected afterwards. */
+export function evaluateInstallResult({ outcome, after } = {}) {
+  if (outcome?.ok && after?.installed) return { ok: true, message: 'Everything installation finished.' };
+  if (outcome?.ok) {
+    return {
+      ok: false,
+      code: 'verify-failed',
+      message: 'winget reported success, but Everything was not detected afterwards. Check the winget output or install from the official download page.',
+    };
+  }
+  const failure = outcome?.failure ? `: ${outcome.failure}` : ` (exit ${outcome?.code ?? 'unknown'})`;
+  return { ok: false, code: 'winget-failed', message: `winget install failed${failure}.` };
+}
+
+/** Download only counts as success when winget exits cleanly AND fresh installer files appeared. */
+export function evaluateDownloadResult({ outcome, newFiles = [] } = {}) {
+  const created = Array.isArray(newFiles) ? newFiles : [];
+  if (outcome?.ok && created.length > 0) return { ok: true, message: 'Everything installer downloaded.' };
+  if (outcome?.ok) {
+    return {
+      ok: false,
+      code: 'download-empty',
+      message: 'winget reported success, but no new installer files appeared in the download folder.',
+    };
+  }
+  const failure = outcome?.failure ? `: ${outcome.failure}` : ` (exit ${outcome?.code ?? 'unknown'})`;
+  return { ok: false, code: 'winget-failed', message: `winget download failed${failure}.` };
+}
+
+export async function installEverything(deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const status = deps.status ?? getStatus;
+  const run = deps.run ?? runCommand;
+  if (platform !== 'win32') {
+    return { ok: false, code: 'unsupported', message: 'Everything can only be installed on Windows.', status: await status({ fresh: true }) };
+  }
+  const before = await status({ fresh: true });
   if (before.installed) {
     return { ok: true, alreadyInstalled: true, message: 'Everything is already installed.', status: before };
   }
   if (!before.wingetPath) {
     return { ok: false, code: 'winget-missing', message: 'winget was not found on this machine. Use the official download page instead.', status: before };
   }
-  const outcome = await withBusy('install', async () => {
-    const result = await runCommand(before.wingetPath, [
-      'install', '--id', 'voidtools.Everything', '--exact', '--source', 'winget',
-      '--accept-package-agreements', '--accept-source-agreements', '--silent', '--disable-interactivity',
-    ], { timeoutMs: 300000 });
-    return {
-      ok: result.ok,
-      exitCode: result.code,
-      failure: result.failure,
-      output: cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-4000),
-    };
-  });
+  const outcome = await withBusy('install', async () => runWingetCompat(
+    run, before.wingetPath, WINGET_INSTALL_BASE_ARGS, WINGET_INSTALL_OPTIONAL_FLAGS, { timeoutMs: 300000 },
+  ));
   if (outcome.code === 'busy') return outcome;
-  const after = await getStatus();
-  const ok = outcome.ok || after.installed;
+  const after = await status({ fresh: true });
+  const verdict = evaluateInstallResult({ outcome, after });
   return {
-    ok,
-    code: ok ? undefined : 'winget-failed',
-    message: ok ? 'Everything installation finished.' : `winget install failed${outcome.failure ? `: ${outcome.failure}` : ` (exit ${outcome.exitCode})`}.`,
-    exitCode: outcome.exitCode,
-    output: outcome.output,
+    ...verdict,
+    exitCode: outcome.code ?? null,
+    output: cleanOutput(`${outcome.stdout ?? ''}\n${outcome.stderr ?? ''}`).slice(-4000),
+    attempts: outcome.attempts,
+    omittedFlags: outcome.omittedFlags,
     status: after,
   };
 }
 
-async function downloadEverything() {
-  if (process.platform !== 'win32') {
-    return { ok: false, code: 'unsupported', message: 'Everything can only be downloaded on Windows.', status: await getStatus() };
+export async function downloadEverything(deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const status = deps.status ?? getStatus;
+  const run = deps.run ?? runCommand;
+  const resolveDir = deps.resolveDownloadDir ?? resolveDownloadDir;
+  if (platform !== 'win32') {
+    return { ok: false, code: 'unsupported', message: 'Everything can only be downloaded on Windows.', status: await status({ fresh: true }) };
   }
-  const before = await getStatus();
+  const before = await status({ fresh: true });
   if (!before.wingetPath) {
     return { ok: false, code: 'winget-missing', message: 'winget was not found on this machine. Use the official download page instead.', status: before };
   }
+  const downloadDir = deps.downloadDir ?? await resolveDir({ env: deps.env, platform, run, exists: deps.exists });
   const outcome = await withBusy('download', async () => {
-    await mkdir(DOWNLOAD_DIR, { recursive: true });
-    const previous = new Map((await listDownloadFiles()).map((file) => [file.name, file.size]));
-    const result = await runCommand(before.wingetPath, [
-      'download', '--id', 'voidtools.Everything', '--exact', '--source', 'winget',
-      '--download-directory', DOWNLOAD_DIR, '--accept-source-agreements', '--disable-interactivity',
-    ], { timeoutMs: 180000 });
-    const files = await listDownloadFiles();
+    await mkdir(downloadDir, { recursive: true });
+    const previous = new Map((await listDownloadFiles(downloadDir)).map((file) => [file.name, file.size]));
+    const result = await runWingetCompat(run, before.wingetPath, [
+      ...WINGET_DOWNLOAD_BASE_ARGS, '--download-directory', downloadDir, '--accept-source-agreements',
+    ], WINGET_DOWNLOAD_OPTIONAL_FLAGS, { timeoutMs: 180000 });
+    const files = await listDownloadFiles(downloadDir);
     const newFiles = files.filter((file) => !previous.has(file.name) || previous.get(file.name) !== file.size);
-    return {
-      ok: result.ok,
-      exitCode: result.code,
-      failure: result.failure,
-      output: cleanOutput(`${result.stdout}\n${result.stderr}`).slice(-3000),
-      files,
-      newFiles,
-    };
+    return { result, files, newFiles };
   });
   if (outcome.code === 'busy') return outcome;
-  const files = outcome.files ?? [];
-  const ok = outcome.ok && files.length > 0;
+  const { result, files, newFiles } = outcome;
+  const verdict = evaluateDownloadResult({ outcome: result, newFiles });
   return {
-    ok,
-    code: ok ? undefined : 'winget-failed',
-    message: ok ? 'Everything installer downloaded.' : `winget download failed${outcome.failure ? `: ${outcome.failure}` : ` (exit ${outcome.exitCode})`}.`,
-    exitCode: outcome.exitCode,
-    output: outcome.output,
-    downloadDir: DOWNLOAD_DIR,
-    files: (outcome.newFiles?.length ?? 0) > 0 ? outcome.newFiles : files,
-    status: await getStatus(),
+    ...verdict,
+    exitCode: result.code ?? null,
+    output: cleanOutput(`${result.stdout ?? ''}\n${result.stderr ?? ''}`).slice(-3000),
+    downloadDir,
+    files: newFiles.length > 0 ? newFiles : files,
+    attempts: result.attempts,
+    omittedFlags: result.omittedFlags,
+    status: await status({ fresh: true }),
   };
 }
 
@@ -356,10 +595,10 @@ async function startEverything() {
     if (!launched.ok) {
       return { ok: false, code: 'spawn-failed', message: `Could not start Everything: ${launched.message}`, status: await getStatus() };
     }
-    let status = await getStatus();
+    let status = await getStatus({ fresh: true });
     for (let i = 0; i < 8 && !status.running; i += 1) {
       await delay(500);
-      status = await getStatus();
+      status = await getStatus({ fresh: true });
     }
     return {
       ok: status.running,

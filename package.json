@@ -4,8 +4,22 @@
   "private": true,
   "type": "module",
   "description": "Search and control the Everything index on this Windows machine.",
+  "license": "MIT",
+  "author": "XueyuanPang-Google",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh-bundle",
+    "everything",
+    "voidtools",
+    "file-search",
+    "windows",
+    "mcp",
+    "mcp-server",
+    "everything-search"
+  ],
   "scripts": {
-    "test": "node --test test/mcp-server.test.mjs test/ui.test.mjs",
+    "test": "node --test test/mcp-server.test.mjs test/ui.test.mjs test/host.test.mjs test/client.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
@@ -23,7 +37,8 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
     "cordis.patch.yml",
@@ -34,10 +49,18 @@
     "assets",
     "icon.svg",
     "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "scripts",
     "server",
     "skills"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml",

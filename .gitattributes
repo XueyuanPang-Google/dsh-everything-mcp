@@ -1,0 +1,13 @@
+# Normalize all text files to LF on checkout and in the repository.
+* text=auto eol=lf
+
+# Binary assets: never convert line endings, diff, or merge as text.
+*.exe binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary

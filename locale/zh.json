@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Everything 搜索",
-    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、count、export、show、cli、status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。扩展包详情页的「设置」标签页和 DSH 设置页提供「Everything 环境」卡片，可查看状态、打开官网/官网下载页、通过 winget 一键安装或下载安装包，并一键启动 Everything；安装与下载依赖 winget 且仅限本机操作。关闭该扩展会移除这些工具、技能与界面。",
+    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、mcp__everything__count、mcp__everything__export、mcp__everything__show、mcp__everything__cli、mcp__everything__status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。DSH 设置页和插件页中本扩展包 everything-ui 组件行的「配置」页提供「Everything 环境」卡片（在扩展包「设置」标签页的「包含的组件」里点「配置」进入）：可查看安装与运行状态、打开官网和官网下载页、通过 winget 一键安装或下载安装包（未安装且有 winget 时可复制 winget 安装命令），并在已安装未运行时一键启动 Everything。安装与下载依赖 winget，缺失时只能打开官网下载页；安装、下载、启动与复制 winget 命令仅限运行 DSH 的本机。关闭该扩展会移除这些工具、技能与界面。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

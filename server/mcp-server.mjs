@@ -20,32 +20,49 @@ const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const BUNDLED_ES_PATH = path.join(HERE, 'bin', 'es.exe');
 function esPath() {
-  return process.env.EVERYTHING_ES_PATH || BUNDLED_ES_PATH;
+  const configured = typeof process.env.EVERYTHING_ES_PATH === 'string' ? process.env.EVERYTHING_ES_PATH.trim() : '';
+  return configured || BUNDLED_ES_PATH;
 }
 
-function exeCandidates() {
+function exeCandidates(env = process.env) {
   return [
-    process.env.EVERYTHING_EXE_PATH,
+    env.EVERYTHING_EXE_PATH,
     'C:\\Program Files\\Everything\\Everything.exe',
     'C:\\Program Files (x86)\\Everything\\Everything.exe',
-  ].filter(Boolean);
+  ].map((candidate) => (typeof candidate === 'string' ? candidate.trim() : candidate)).filter(Boolean);
 }
 
 const ES_TIMEOUT_MS = 30000;
 const EVERYTHING_DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
+// stdout/stderr capture is capped per stream so a broad query or a chatty
+// Everything console cannot grow without bound before rendering.
+const MAX_CAPTURE_BYTES = 1024 * 1024;
+// After a timeout/abort asks the tree to die, settle anyway once this grace ends.
+const KILL_GRACE_MS = 2000;
 // Kept below the harness's tool-result pruning budget so a full page of results
 // survives intact instead of losing its middle.
 const MAX_OUTPUT_CHARS = 8000;
 
 /* ---------------------------------------------------------------- helpers */
 
-function locateEverythingExe({ candidates = exeCandidates(), pathEnv = process.env.PATH || process.env.Path || '' } = {}) {
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
+/** PATH entries to search: trim quotes, ignore empty and relative entries (they would resolve against the process cwd). */
+export function pathSearchDirs(pathEnv) {
+  const dirs = [];
+  for (const rawDir of String(pathEnv ?? '').split(path.delimiter)) {
+    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1').trim();
+    if (dir === '' || !path.isAbsolute(dir)) continue;
+    dirs.push(dir);
   }
-  for (const rawDir of pathEnv.split(path.delimiter)) {
-    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1');
-    if (dir === '') continue;
+  return dirs;
+}
+
+function locateEverythingExe({ candidates, pathEnv, env = process.env } = {}) {
+  const list = candidates ?? exeCandidates(env);
+  for (const candidate of list) {
+    if (typeof candidate === 'string' && candidate !== '' && existsSync(candidate)) return candidate;
+  }
+  const rawPath = pathEnv ?? (env.PATH || env.Path || '');
+  for (const dir of pathSearchDirs(rawPath)) {
     const candidate = path.join(dir, 'Everything.exe');
     if (existsSync(candidate)) return candidate;
   }
@@ -62,14 +79,75 @@ function notRunningEverythingMessage(exe) {
   return `Everything is installed at ${exe} but is not running, so its search index cannot be queried. Start it with mcp__everything__cli with args ["-startup"], or open Everything from the Start menu, then retry.`;
 }
 
+function systemTool(name, env = process.env) {
+  const root = typeof env.SystemRoot === 'string' ? env.SystemRoot.trim() : '';
+  if (root === '' || !path.win32.isAbsolute(root)) return null;
+  const candidate = path.win32.join(root, 'System32', name);
+  return existsSync(candidate) ? candidate : null;
+}
+
+/** Kill the direct child and its descendants (taskkill /T on Windows), then fall back to child.kill(). */
+function terminateProcessTree(child) {
+  if (!child || !child.pid) return;
+  if (process.platform === 'win32') {
+    const taskkill = systemTool('taskkill.exe');
+    if (taskkill) {
+      try {
+        const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        killer.on('error', () => {});
+        killer.unref();
+      } catch { /* fall back to child.kill below */ }
+    }
+  }
+  try { child.kill(); } catch { /* already gone */ }
+}
+
+/** Bounded byte capture: `head` keeps the first bytes, `tail` keeps the last bytes. */
+function createCapture(limit, keep) {
+  const chunks = [];
+  let length = 0;
+  let truncated = false;
+  return {
+    get truncated() { return truncated; },
+    push(rawChunk) {
+      const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+      if (chunk.length === 0) return;
+      if (length + chunk.length <= limit) {
+        chunks.push(chunk);
+        length += chunk.length;
+        return;
+      }
+      truncated = true;
+      if (keep === 'tail') {
+        const combined = Buffer.concat([...chunks, chunk]);
+        const tail = combined.subarray(Math.max(0, combined.length - limit));
+        chunks.length = 0;
+        chunks.push(Buffer.from(tail));
+        length = tail.length;
+      } else {
+        const room = limit - length;
+        if (room > 0) {
+          chunks.push(Buffer.from(chunk.subarray(0, room)));
+          length += room;
+        }
+      }
+    },
+    buffer() { return Buffer.concat(chunks, length); },
+  };
+}
+
 /**
- * Run a program, capture raw stdout/stderr.
- * @returns {Promise<{ok: boolean, code: number|null, stdout: Buffer, stderr: Buffer, failure?: string}>}
+ * Run a program, capture raw stdout/stderr with a byte cap per stream.
+ * @returns {Promise<{ok: boolean, code: number|null, stdout: Buffer, stderr: Buffer, failure?: string, truncated: boolean, stdoutTruncated: boolean, stderrTruncated: boolean}>}
  */
-function run(program, args, { timeoutMs = ES_TIMEOUT_MS, detached = false, signal } = {}) {
+function run(program, args, { timeoutMs = ES_TIMEOUT_MS, detached = false, signal, maxOutputBytes = MAX_CAPTURE_BYTES, keep = 'head' } = {}) {
   return new Promise((resolve) => {
+    const empty = (failure) => ({
+      ok: false, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), failure,
+      truncated: false, stdoutTruncated: false, stderrTruncated: false,
+    });
     if (signal?.aborted) {
-      resolve({ ok: false, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), failure: 'cancelled' });
+      resolve(empty('cancelled'));
       return;
     }
     let child;
@@ -80,54 +158,74 @@ function run(program, args, { timeoutMs = ES_TIMEOUT_MS, detached = false, signa
         stdio: detached ? 'ignore' : ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
-      resolve({ ok: false, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), failure: String(error?.message ?? error) });
+      resolve(empty(String(error?.message ?? error)));
       return;
     }
 
     if (detached) {
-      child.once('error', (error) => resolve({
-        ok: false, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0),
-        failure: String(error?.message ?? error),
+      child.once('error', (error) => resolve(empty(String(error?.message ?? error))));
+      child.once('spawn', () => resolve({
+        ok: true, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0),
+        truncated: false, stdoutTruncated: false, stderrTruncated: false,
       }));
-      child.once('spawn', () => resolve({ ok: true, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) }));
       child.unref();
       return;
     }
 
-    const out = [];
-    const err = [];
+    const limit = Number.isFinite(maxOutputBytes) && maxOutputBytes > 0 ? Math.floor(maxOutputBytes) : MAX_CAPTURE_BYTES;
+    const capOut = createCapture(limit, keep);
+    const capErr = createCapture(limit, keep);
     let settled = false;
     let timedOut = false;
-    const terminate = () => {
-      try { child.kill(); } catch { /* already gone */ }
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      terminate();
-    }, timeoutMs);
-    const onAbort = () => terminate();
-    if (signal) signal.addEventListener('abort', onAbort, { once: true });
-
+    let aborted = false;
+    let forceTimer = null;
+    const failureFor = () => (aborted ? 'cancelled' : timedOut ? `timed out after ${timeoutMs} ms` : 'terminated');
+    let timer = null;
     const finish = (result) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
+      if (forceTimer !== null) clearTimeout(forceTimer);
       if (signal) signal.removeEventListener('abort', onAbort);
-      resolve(result);
+      resolve({
+        ...result,
+        stdoutTruncated: capOut.truncated,
+        stderrTruncated: capErr.truncated,
+        truncated: capOut.truncated || capErr.truncated,
+      });
     };
+    const terminate = () => {
+      terminateProcessTree(child);
+      try { child.stdout?.destroy(); } catch { /* ignore */ }
+      try { child.stderr?.destroy(); } catch { /* ignore */ }
+      if (forceTimer === null) {
+        forceTimer = setTimeout(() => finish({
+          ok: false, code: null, stdout: capOut.buffer(), stderr: capErr.buffer(), failure: failureFor(),
+        }), KILL_GRACE_MS);
+      }
+    };
+    const onAbort = () => {
+      aborted = true;
+      terminate();
+    };
+    timer = setTimeout(() => {
+      timedOut = true;
+      terminate();
+    }, timeoutMs);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
-    child.stdout.on('data', (chunk) => out.push(chunk));
-    child.stderr.on('data', (chunk) => err.push(chunk));
+    child.stdout.on('data', (chunk) => capOut.push(chunk));
+    child.stderr.on('data', (chunk) => capErr.push(chunk));
     child.on('error', (error) => finish({
       ok: false, code: null, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0),
       failure: String(error?.message ?? error),
     }));
     child.on('close', (code, closeSignal) => finish({
-      ok: code === 0 && !timedOut && !signal?.aborted,
+      ok: code === 0 && !timedOut && !aborted,
       code,
-      stdout: Buffer.concat(out),
-      stderr: Buffer.concat(err),
-      failure: signal?.aborted ? 'cancelled' : timedOut ? `timed out after ${timeoutMs} ms` : closeSignal ? `terminated (${closeSignal})` : undefined,
+      stdout: capOut.buffer(),
+      stderr: capErr.buffer(),
+      failure: aborted ? 'cancelled' : timedOut ? `timed out after ${timeoutMs} ms` : closeSignal ? `terminated (${closeSignal})` : undefined,
     }));
   });
 }
@@ -207,6 +305,12 @@ function buildFilterArgs(input) {
   if (input.files_only === true && input.folders_only === true) {
     throw new ToolError('files_only and folders_only cannot both be true; choose one or leave both false.');
   }
+  for (const field of ['path', 'parent']) {
+    const value = input[field];
+    if (typeof value === 'string' && value.trim().startsWith('-')) {
+      throw new ToolError(`${field} must not start with '-' because es.exe would treat it as a command-line switch.`);
+    }
+  }
   const args = [];
   if (input.match_case === true) args.push('-i');
   if (input.match_whole_word === true) args.push('-ww');
@@ -219,8 +323,8 @@ function buildFilterArgs(input) {
   return args;
 }
 
-/** Everything switches that change the installation, services or journal state. */
-const BLOCKED_SWITCH = /^-(?:uninstall(?:-.+)?|install(?:-.+)?|setup|unsetup|update|create-usn-journal|delete-usn-journal|enable-(?:run-as-admin|index-as-admin|update-notification)|disable-(?:run-as-admin|index-as-admin|update-notification)|start-(?:client-)?service|stop-(?:client-)?service)$/;
+/** Everything switches that change the installation, services, configuration, file lists, sessions or journal state. */
+const BLOCKED_SWITCH = /^-(?:uninstall(?:-.+)?|install(?:-.+)?|setup|unsetup|update|app-data|no-app-data|admin|index-as-admin|svc|config|add-config|debug(?:-log)?|create-file-list(?:-.+)?|rename(?:-.+)?|move-to(?:-.+)?|copy-to(?:-.+)?|restore-session|restore-previous-session|create-usn-journal|delete-usn-journal|enable-(?:run-as-admin|index-as-admin|update-notification)|disable-(?:run-as-admin|index-as-admin|update-notification)|start-(?:client-)?service|stop-(?:client-)?service)$/;
 
 /** Refuse installation-affecting switches in both cli args and show options. */
 function assertSafeCommandArgs(args) {
@@ -230,7 +334,7 @@ function assertSafeCommandArgs(args) {
     if (!trimmed.startsWith('-')) continue;
     const name = trimmed.split(/[\s=]/, 1)[0].toLowerCase();
     if (BLOCKED_SWITCH.test(name)) {
-      throw new ToolError(`${name} changes the Everything installation, services or journal state; run it yourself outside the plugin.`);
+      throw new ToolError(`${name} changes the Everything installation, services or journal state (including configuration, admin, file-list, rename and session switches); run it yourself outside the plugin.`);
     }
   }
 }
@@ -290,7 +394,19 @@ function tokenizeQuery(text) {
 
 function queryTail(query, regex) {
   const text = typeof query === 'string' ? query : '';
-  return regex === true ? ['-r', text] : tokenizeQuery(text);
+  if (regex === true) {
+    if (text.trimStart().startsWith('-')) {
+      throw new ToolError("query must not start with '-' because es.exe would treat it as a command-line switch; quote the term or use a regular expression such as '.*-name'.");
+    }
+    return ['-r', text];
+  }
+  const tokens = tokenizeQuery(text);
+  for (const token of tokens) {
+    if (token.trimStart().startsWith('-')) {
+      throw new ToolError(`The search term ${JSON.stringify(token)} starts with '-' and es.exe would treat it as a command-line switch; wrap it in double quotes or prefix it with a wildcard such as *-term.`);
+    }
+  }
+  return tokens;
 }
 
 function requireQuery(query) {
@@ -300,7 +416,7 @@ function requireQuery(query) {
   return query;
 }
 
-/** Run es.exe and turn its exit status into either text or a ToolError. */
+/** Run es.exe and turn its exit status into either captured stdout or a ToolError. */
 async function esQuery(args, { signal } = {}) {
   const currentEsPath = esPath();
   if (!existsSync(currentEsPath)) {
@@ -318,7 +434,7 @@ async function esQuery(args, { signal } = {}) {
   }
   const stdout = result.stdout.toString('utf8');
   const stderr = result.stderr.toString('utf8').trim();
-  if (result.ok) return stdout;
+  if (result.ok) return { stdout, truncated: result.stdoutTruncated === true };
 
   const detail = stderr !== '' ? stderr : 'no diagnostic on stderr';
   if (result.code === 8 || /IPC/i.test(detail) && /window/i.test(detail) || /not running/i.test(detail)) {
@@ -336,12 +452,22 @@ function cap(text) {
   return `${text.slice(0, MAX_OUTPUT_CHARS)}\n# output truncated at ${MAX_OUTPUT_CHARS} characters; narrow the query or lower max_results.`;
 }
 
+/** Keep the tail of a long console body (cli wait=true) while preserving its header. */
+function capCliOutput(header, body) {
+  const full = body === '' ? header : `${header}\n${body}`;
+  if (full.length <= MAX_OUTPUT_CHARS) return full;
+  const room = Math.max(0, MAX_OUTPUT_CHARS - header.length - 120);
+  const note = `# output truncated to the last ${room} characters.`;
+  const tail = body.length > room ? body.slice(body.length - room) : body;
+  return [header, note, tail].filter((line) => line !== '').join('\n');
+}
+
 /**
  * Render search results without ever cutting a TSV row in half. The header
  * reports the number of rows actually emitted, and the paging hint accounts
  * for rows dropped by the output budget.
  */
-function formatSearchOutput({ query, total, offset, header, rows, maxChars = MAX_OUTPUT_CHARS }) {
+function formatSearchOutput({ query, total, offset, header, rows, maxChars = MAX_OUTPUT_CHARS, sourceTruncated = false }) {
   const shownQuery = query.length > 200 ? `${query.slice(0, 200)}…` : query;
   const columnHeader = (header ?? ['Filename']).join('\t');
   const rowLines = rows.map((row) => row.join('\t'));
@@ -357,6 +483,9 @@ function formatSearchOutput({ query, total, offset, header, rows, maxChars = MAX
     }
     if (total !== null && offset + count < total) {
       lines.push(`# more results available: repeat with offset=${offset + count}`);
+    }
+    if (sourceTruncated) {
+      lines.push('# es.exe output exceeded the capture limit; later rows were discarded. Narrow the query or lower max_results.');
     }
     return lines.join('\n');
   };
@@ -392,38 +521,47 @@ async function toolSearch(input, context = {}) {
   args.push(...buildFilterArgs(input), ...buildColumnArgs(columns), ...buildSortArgs(input));
   args.push(...queryTail(query, input.regex === true));
 
-  const stdout = await esQuery(args, { signal: context.signal });
-  const { header, rows } = parseTsv(stdout);
+  const { stdout, truncated: sourceTruncated } = await esQuery(args, { signal: context.signal });
+  let text = stdout;
+  if (sourceTruncated) {
+    // Drop the final line if the byte cap cut it mid-row; never emit a partial row.
+    const lastBreak = text.lastIndexOf('\n');
+    text = lastBreak >= 0 ? text.slice(0, lastBreak + 1) : '';
+  }
+  const { header, rows } = parseTsv(text);
 
   let total = null;
   if (input.include_total !== false) {
     const countArgs = ['/cp', '65001'];
     countArgs.push(...buildFilterArgs(input), '-get-result-count');
     countArgs.push(...queryTail(query, input.regex === true));
-    const countOut = await esQuery(countArgs, { signal: context.signal });
+    const { stdout: countOut } = await esQuery(countArgs, { signal: context.signal });
     const parsed = Number.parseInt(countOut.trim().split(/\r?\n/).pop() ?? '', 10);
     if (Number.isFinite(parsed)) total = parsed;
   }
 
   if (rows.length === 0) {
-    return formatEmptySearchResult(query, total, offset);
+    const empty = formatEmptySearchResult(query, total, offset);
+    return sourceTruncated
+      ? `${empty}\n# es.exe output exceeded the capture limit; narrow the query or lower max_results.`
+      : empty;
   }
 
-  return formatSearchOutput({ query, total, offset, header, rows });
+  return formatSearchOutput({ query, total, offset, header, rows, sourceTruncated });
 }
 
 async function toolCount(input, context = {}) {
   const query = requireQuery(input.query);
 
   const countArgs = ['/cp', '65001', ...buildFilterArgs(input), '-get-result-count', ...queryTail(query, input.regex === true)];
-  const countOut = await esQuery(countArgs, { signal: context.signal });
+  const { stdout: countOut } = await esQuery(countArgs, { signal: context.signal });
   const count = Number.parseInt(countOut.trim().split(/\r?\n/).pop() ?? '', 10);
 
   const lines = [`# Everything count: ${query}`, `count: ${Number.isFinite(count) ? count : countOut.trim()}`];
 
   if (input.total_size === true) {
     const sizeArgs = ['/cp', '65001', ...buildFilterArgs(input), '-get-total-size', ...queryTail(query, input.regex === true)];
-    const sizeOut = await esQuery(sizeArgs, { signal: context.signal });
+    const { stdout: sizeOut } = await esQuery(sizeArgs, { signal: context.signal });
     const size = Number.parseInt(sizeOut.trim().split(/\r?\n/).pop() ?? '', 10);
     if (Number.isFinite(size)) lines.push(`total_size: ${size} bytes (${formatBytes(size)})`);
     else lines.push(`total_size: ${sizeOut.trim()}`);
@@ -471,6 +609,12 @@ async function toolExport(input, context = {}) {
 const FOCUS = { search_edit: '-focus-search-edit', result_list: '-focus-result-list', folders_sidebar: '-focus-folders-sidebar' };
 
 function buildShowArgs(input) {
+  for (const field of ['query', 'path', 'filter', 'select']) {
+    const value = input[field];
+    if (typeof value === 'string' && value.trim().startsWith('-')) {
+      throw new ToolError(`${field} must not start with '-' because Everything would treat it as a command-line switch.`);
+    }
+  }
   const args = [];
   if (typeof input.query === 'string' && input.query !== '') args.push('-search', input.query);
   if (typeof input.path === 'string' && input.path !== '') args.push('-path', input.path);
@@ -537,7 +681,7 @@ async function toolCli(input, context = {}) {
   if (!exe) throw new ToolError(missingEverythingMessage());
   const wait = input.wait === true;
   const timeoutMs = clampInteger(input.timeout_ms, 60000, 1000, 600000);
-  const result = await run(exe, args, { timeoutMs, detached: !wait, signal: context.signal });
+  const result = await run(exe, args, { timeoutMs, detached: !wait, signal: context.signal, keep: 'tail' });
   if (result.failure === 'cancelled') {
     throw new ToolError('The Everything command was cancelled.');
   }
@@ -551,11 +695,13 @@ async function toolCli(input, context = {}) {
     lines.push(`exit_code: ${result.code === null ? 'still running (timeout)' : result.code}`);
     const stdout = result.stdout.toString('utf8').trim();
     const stderr = result.stderr.toString('utf8').trim();
-    if (stdout !== '') lines.push(`stdout:\n${stdout}`);
-    if (stderr !== '') lines.push(`stderr:\n${stderr}`);
-  } else {
-    lines.push('started in the background; pass wait=true for commands that block (-reindex, -save-db-now, -exit).');
+    const body = [];
+    if (result.truncated) body.push(`# console output was truncated at the ${MAX_CAPTURE_BYTES}-byte capture limit.`);
+    if (stdout !== '') body.push(`stdout:\n${stdout}`);
+    if (stderr !== '') body.push(`stderr:\n${stderr}`);
+    return capCliOutput(lines.join('\n'), body.join('\n'));
   }
+  lines.push('started in the background; pass wait=true for commands that block (-reindex, -save-db-now, -exit).');
   return cap(lines.join('\n'));
 }
 
@@ -622,7 +768,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Everything search text. Syntax: ext:pdf;docx, path:src, size:>1mb, dm:today, content:word, "quoted phrase", !excluded, a|b, and wildcards.' },
+        query: { type: 'string', description: 'Everything search text. Syntax: ext:pdf;docx, path:src, size:>1mb, dm:today, content:word, "quoted phrase", !excluded, a|b, and wildcards. A term starting with - must be double-quoted or wildcard-prefixed so es.exe does not read it as a switch.' },
         max_results: { type: 'integer', description: 'Maximum rows to return, 1-1000. Default 50.' },
         offset: { type: 'integer', description: 'Rows to skip, for paging past max_results. Default 0.' },
         columns: {
@@ -645,7 +791,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Everything search text.' },
+        query: { type: 'string', description: 'Everything search text. A term starting with - must be double-quoted or wildcard-prefixed.' },
         total_size: { type: 'boolean', description: 'Also report the combined size of the matches. Default false.' },
         ...FILTER_PROPERTIES,
       },
@@ -659,7 +805,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Everything search text.' },
+        query: { type: 'string', description: 'Everything search text. A term starting with - must be double-quoted or wildcard-prefixed.' },
         output_path: { type: 'string', description: 'Absolute destination file path; its directory must exist.' },
         format: { type: 'string', enum: Object.keys(EXPORT_SWITCH), description: 'File layout. Default csv.' },
         max_results: { type: 'integer', description: 'Maximum rows to export, 1-100000. Default 5000.' },
@@ -698,7 +844,7 @@ const TOOLS = [
         options: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Further documented Everything switches as strings, such as "-new-window", "-new-tab", "-maximize", "-fullscreen", "-ontop", "-details", "-thumbnails", "-preview", "-folders-sidebar", "-dark-theme", "-zoom 150". Closing switches such as "-close", "-close-all", "-toggle-window", "-minimize" are applied directly. Installation, uninstall, service, admin and USN-journal switches are refused.',
+          description: 'Further documented Everything switches as strings, such as "-new-window", "-new-tab", "-maximize", "-fullscreen", "-ontop", "-details", "-thumbnails", "-preview", "-folders-sidebar", "-dark-theme", "-zoom 150". Closing switches such as "-close", "-close-all", "-toggle-window", "-minimize" are applied directly. Values starting with - are refused, as are installation, uninstall, service, admin/index-as-admin, config, debug-log, file-list, rename/move/copy, session-restore and USN-journal switches.',
         },
       },
       additionalProperties: false,
@@ -706,7 +852,7 @@ const TOOLS = [
   },
   {
     name: 'cli',
-    description: 'Run Everything.exe with documented switches that this plugin does not otherwise expose: database and index maintenance, file lists, ETP, -exit, and session restore. Installation, uninstall, service, admin and USN-journal switches are refused. An unrecognized switch makes Everything open its Help window instead of acting, so pass only the documented forms.',
+    description: 'Run Everything.exe with documented switches that this plugin does not otherwise expose: database and index maintenance, ETP and -exit. Installation, uninstall, service, admin/index-as-admin, config, debug-log, file-list creation, rename/move/copy, session restore and USN-journal switches are refused. An unrecognized switch makes Everything open its Help window instead of acting, so pass only the documented forms.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -854,9 +1000,11 @@ export {
   buildShowArgs,
   assertSafeCommandArgs,
   tokenizeQuery,
+  queryTail,
   parseTsv,
   clampInteger,
   cap,
+  MAX_CAPTURE_BYTES,
   formatSearchOutput,
   formatEmptySearchResult,
   locateEverythingExe,

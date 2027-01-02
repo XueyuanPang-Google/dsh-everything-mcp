@@ -5,25 +5,107 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: Node ${{ matrix.node-version }} on windows-latest
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
 
-      - name: Syntax check
+      - name: Syntax check index.js
+        run: node --check index.js
+
+      - name: Syntax check client.js
+        run: node --check client.js
+
+      - name: Syntax check server/mcp-server.mjs
         run: node --check server/mcp-server.mjs
 
       - name: Unit tests
-        run: node --test test/mcp-server.test.mjs test/ui.test.mjs
+        run: npm test
 
       - name: Protocol smoke test
         run: node scripts/smoke.mjs
 
-      - name: Record bundled es.exe checksum
+      - name: Check version consistency
         shell: pwsh
-        run: Get-FileHash server/bin/es.exe -Algorithm SHA256 | Format-List
+        run: |
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          $server = Get-Content -Raw server/mcp-server.mjs
+          $match = [regex]::Match($server, "SERVER_VERSION\s*=\s*'([^']+)'")
+          if (-not $match.Success) { Write-Error 'SERVER_VERSION not found in server/mcp-server.mjs'; exit 1 }
+          if ($match.Groups[1].Value -ne $pkg.version) {
+            Write-Error "Version mismatch: package.json=$($pkg.version), SERVER_VERSION=$($match.Groups[1].Value)"
+            exit 1
+          }
+          Write-Host "Version $($pkg.version) is consistent between package.json and server/mcp-server.mjs."
+
+      - name: Verify bundled es.exe SHA-256
+        shell: pwsh
+        run: |
+          $expected = '5101B3A6D9542DE378E077F4B8C66C4E608D3BFF088092427749B65FBB18B342'
+          $actual = (Get-FileHash -Algorithm SHA256 server/bin/es.exe).Hash.ToUpperInvariant()
+          if ($actual -ne $expected) {
+            Write-Error "server/bin/es.exe SHA-256 mismatch: expected $expected, got $actual"
+            exit 1
+          }
+          if (-not (Select-String -Path THIRD_PARTY_NOTICES.md -SimpleMatch $expected -Quiet)) {
+            Write-Error "THIRD_PARTY_NOTICES.md does not record the es.exe SHA-256 baseline $expected"
+            exit 1
+          }
+          Write-Host "es.exe SHA-256 matches baseline: $actual"
+
+      - name: Verify npm package contents
+        shell: pwsh
+        run: |
+          $required = @(
+            'package.json',
+            'LICENSE',
+            'THIRD_PARTY_NOTICES.md',
+            'README.md',
+            'README.en.md',
+            'CHANGELOG.md',
+            'SECURITY.md',
+            'cordis.patch.yml',
+            'index.js',
+            'client.js',
+            'icon.svg',
+            'locale/en.json',
+            'locale/zh.json',
+            'docs/DETAIL.md',
+            'docs/DETAIL.zh.md',
+            'docs/INSTALL.md',
+            'docs/preview.svg',
+            'docs/preview.zh.svg',
+            'assets/hero.svg',
+            'server/mcp-server.mjs',
+            'server/bin/es.exe',
+            'skills/everything/SKILL.md',
+            'skills/everything/references/everything-cli.md',
+            'skills/everything/references/query-syntax.md',
+            'scripts/smoke.mjs'
+          )
+          $raw = npm pack --dry-run --json 2>$null
+          if ($LASTEXITCODE -ne 0) { Write-Error "npm pack --dry-run failed with exit code $LASTEXITCODE"; exit 1 }
+          $pack = ($raw | Out-String) | ConvertFrom-Json
+          # npm 10/11 print an array with one entry; npm 12 prints an object keyed by package name.
+          $entry = if ($pack -is [array]) { $pack[0] } else { $pack.PSObject.Properties | Select-Object -First 1 | ForEach-Object { $_.Value } }
+          $files = @($entry.files | ForEach-Object { $_.path })
+          $missing = @($required | Where-Object { $_ -notin $files })
+          if ($missing.Count -gt 0) {
+            Write-Error ("Missing required files in npm pack output: " + ($missing -join ', '))
+            exit 1
+          }
+          Write-Host ("npm pack contains all {0} required files ({1} files total)." -f $required.Count, $files.Count)

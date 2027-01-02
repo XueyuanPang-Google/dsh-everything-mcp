@@ -1,0 +1,257 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="pvTitle pvDesc">
+  <title id="pvTitle">Everything 搜索 — 为 DeepSeek Harness 打造的整盘文件名搜索</title>
+  <desc id="pvDesc">搜索框中的文件、时间与排除筛选条件点亮一份有序的文件结果列表，左侧放大镜特写放大了被高亮的文件名匹配片段。</desc>
+  <defs>
+    <linearGradient id="pvBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060e1d"/>
+      <stop offset="0.52" stop-color="#0c1d36"/>
+      <stop offset="1" stop-color="#081528"/>
+    </linearGradient>
+    <radialGradient id="pvAuraBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.4"/>
+      <stop offset="0.55" stop-color="#2563eb" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pvAuraTeal" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="pvDots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.85" fill="#ffffff" fill-opacity="0.055"/>
+    </pattern>
+    <linearGradient id="pvAccent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="0.5" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="pvAccentV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="pvGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#172d4e"/>
+      <stop offset="1" stop-color="#0e1f39"/>
+    </linearGradient>
+    <linearGradient id="pvCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#122644"/>
+      <stop offset="1" stop-color="#0c1b32"/>
+    </linearGradient>
+    <linearGradient id="pvRowSel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2563eb" stop-opacity="0.36"/>
+      <stop offset="0.55" stop-color="#0ea5e9" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#0d9488" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="pvHi" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#5eead4"/>
+    </linearGradient>
+    <linearGradient id="pvRing" x1="434" y1="128" x2="556" y2="252" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#bfdbfe"/>
+      <stop offset="0.34" stop-color="#60a5fa"/>
+      <stop offset="0.68" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="pvHandle" x1="538" y1="232" x2="586" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <radialGradient id="pvLensGlass" cx="0.36" cy="0.3" r="0.82">
+      <stop offset="0" stop-color="#214b7d"/>
+      <stop offset="0.52" stop-color="#10294a"/>
+      <stop offset="1" stop-color="#08172d"/>
+    </radialGradient>
+    <radialGradient id="pvLensShade" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.7" stop-color="#040c18" stop-opacity="0"/>
+      <stop offset="1" stop-color="#040c18" stop-opacity="0.62"/>
+    </radialGradient>
+    <linearGradient id="pvFileA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8ffb"/>
+      <stop offset="0.55" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="pvFileB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="pvFileC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d7df6"/>
+      <stop offset="0.6" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <filter id="pvShadow" x="-20%" y="-30%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#010612" flood-opacity="0.5"/>
+    </filter>
+    <filter id="pvGlow" x="-80%" y="-160%" width="260%" height="420%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="pvBloom" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <clipPath id="pvFrame"><rect width="640" height="360" rx="24"/></clipPath>
+    <clipPath id="pvLensClip"><circle cx="494" cy="188" r="58.5"/></clipPath>
+  </defs>
+
+  <g transform="translate(640 0) scale(-1 1)">
+  <g clip-path="url(#pvFrame)">
+    <!-- backdrop -->
+    <rect width="640" height="360" fill="url(#pvBg)"/>
+    <rect width="640" height="360" fill="url(#pvDots)"/>
+    <circle cx="112" cy="54" r="250" fill="url(#pvAuraBlue)"/>
+    <circle cx="574" cy="318" r="230" fill="url(#pvAuraTeal)"/>
+    <g fill="none" stroke="#60a5fa">
+      <circle cx="494" cy="188" r="96" stroke-opacity="0.10" stroke-width="1.1"/>
+      <circle cx="494" cy="188" r="122" stroke-opacity="0.085" stroke-width="1.2" stroke-dasharray="1.5 7" stroke-linecap="round"/>
+      <circle cx="494" cy="188" r="150" stroke-opacity="0.05" stroke-width="1"/>
+    </g>
+    <g fill="#93c5fd">
+      <circle cx="604" cy="22" r="1.4" fill-opacity="0.5"/>
+      <circle cx="616" cy="76" r="1.1" fill-opacity="0.4"/>
+      <circle cx="30" cy="344" r="1.3" fill-opacity="0.45"/>
+      <circle cx="270" cy="22" r="1.1" fill-opacity="0.3"/>
+      <circle cx="612" cy="340" r="1.5" fill-opacity="0.35"/>
+    </g>
+
+    <!-- search bar -->
+    <g filter="url(#pvShadow)">
+      <rect x="36" y="34" width="568" height="56" rx="28" fill="url(#pvGlass)" stroke="#3d6ea8" stroke-opacity="0.7" stroke-width="1.2"/>
+    </g>
+    <rect x="36.6" y="34.6" width="566.8" height="54.8" rx="27.4" fill="none" stroke="#ffffff" stroke-opacity="0.07"/>
+    <g fill="none" stroke-linecap="round">
+      <circle cx="68" cy="60" r="7.4" fill="#0b1b33" fill-opacity="0.55" stroke="url(#pvAccent)" stroke-width="2.8"/>
+      <path d="M73.4 65.4 79.4 71.4" stroke="url(#pvAccent)" stroke-width="3.2"/>
+      <path d="M63.3 55.4A7.4 7.4 0 0 1 66.6 53.3" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2"/>
+    </g>
+    <!-- query tokens -->
+    <rect x="98" y="50" width="88" height="24" rx="12" fill="#2563eb" fill-opacity="0.24" stroke="#60a5fa" stroke-opacity="0.52"/>
+    <path d="M112.6 56.6H117.4L120.6 59.8V68.6H112.6Z" fill="#dbeafe" fill-opacity="0.95"/>
+    <path d="M117.4 56.6V59.8H120.6" fill="none" stroke="#2563eb" stroke-width="1.1" stroke-linejoin="round"/>
+    <rect x="128" y="59" width="44" height="6" rx="3" fill="#bfdbfe" fill-opacity="0.95"/>
+    <rect x="194" y="50" width="100" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.2" stroke="#38bdf8" stroke-opacity="0.52"/>
+    <circle cx="209" cy="62" r="5.4" fill="none" stroke="#7dd3fc" stroke-width="1.7"/>
+    <path d="M209 59.2V62L211.4 63.7" fill="none" stroke="#7dd3fc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="223" y="59" width="56" height="6" rx="3" fill="#a5f3fc" fill-opacity="0.95"/>
+    <rect x="302" y="50" width="58" height="24" rx="12" fill="#fb7185" fill-opacity="0.15" stroke="#fb7185" stroke-opacity="0.46"/>
+    <path d="M314.7 59 320.3 64.6M320.3 59 314.7 64.6" fill="none" stroke="#fda4af" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="328" y="59" width="22" height="6" rx="3" fill="#fda4af" fill-opacity="0.9"/>
+    <rect x="373" y="52" width="2.4" height="20" rx="1.2" fill="url(#pvAccentV)"/>
+    <!-- speed lines and instant button -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M492 56H518" stroke="#60a5fa" stroke-opacity="0.32" stroke-width="2.8"/>
+      <path d="M502 62H526" stroke="#38bdf8" stroke-opacity="0.52" stroke-width="2.8"/>
+      <path d="M496 68H520" stroke="#2dd4bf" stroke-opacity="0.42" stroke-width="2.8"/>
+    </g>
+    <circle cx="562" cy="62" r="20" fill="#38bdf8" fill-opacity="0.36" filter="url(#pvBloom)"/>
+    <circle cx="562" cy="62" r="17" fill="url(#pvAccent)"/>
+    <path d="M565.2 51.2 553.2 63.8H560.2L557.6 72.8 571.4 59H563.8Z" fill="#ffffff" fill-opacity="0.96"/>
+    <path d="M550.6 54.2A15 15 0 0 1 564.4 47" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- results card -->
+    <g filter="url(#pvShadow)">
+      <rect x="36" y="106" width="376" height="222" rx="20" fill="url(#pvCard)" stroke="#2c4f7c" stroke-opacity="0.85" stroke-width="1.2"/>
+    </g>
+    <rect x="36.6" y="106.6" width="374.8" height="220.8" rx="19.4" fill="none" stroke="#ffffff" stroke-opacity="0.055"/>
+    <path d="M62 184.5H388M62 251.5H388" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+
+    <!-- row 1: selected match -->
+    <rect x="48" y="120" width="352" height="62" rx="14" fill="url(#pvRowSel)" stroke="#38bdf8" stroke-opacity="0.62" stroke-width="1.1"/>
+    <rect x="49.6" y="137" width="3" height="28" rx="1.5" fill="url(#pvAccentV)"/>
+    <rect x="62" y="131" width="40" height="40" rx="11" fill="url(#pvFileA)"/>
+    <rect x="62.5" y="131.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.22"/>
+    <path d="M76.6 139H83.8L90 145.2V160.4A2.6 2.6 0 0 1 87.4 163H76.6A2.6 2.6 0 0 1 74 160.4V141.6A2.6 2.6 0 0 1 76.6 139Z" fill="#f4f9ff"/>
+    <path d="M83.8 139V144.4A0.8 0.8 0 0 0 84.6 145.2H90Z" fill="#1e40af" fill-opacity="0.5"/>
+    <rect x="77.6" y="150" width="8.8" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.8"/>
+    <rect x="77.6" y="154.4" width="6" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.55"/>
+    <rect x="114" y="137" width="56" height="8" rx="4" fill="#e2ecfa" fill-opacity="0.95"/>
+    <rect x="174" y="137" width="42" height="8" rx="4" fill="#5eead4" fill-opacity="0.65" filter="url(#pvGlow)"/>
+    <rect x="174" y="137" width="42" height="8" rx="4" fill="url(#pvHi)"/>
+    <rect x="220" y="137" width="20" height="8" rx="4" fill="#8aa6c8" fill-opacity="0.8"/>
+    <rect x="175" y="148.4" width="40" height="2" rx="1" fill="url(#pvHi)" fill-opacity="0.9"/>
+    <path d="M114.6 158.2H118.2L119.6 159.9H125.2A1.1 1.1 0 0 1 126.3 161V164.4A1.1 1.1 0 0 1 125.2 165.5H114.6A1.1 1.1 0 0 1 113.5 164.4V159.3A1.1 1.1 0 0 1 114.6 158.2Z" fill="#6285b0" fill-opacity="0.8"/>
+    <rect x="130" y="159.6" width="66" height="4.6" rx="2.3" fill="#6c8db8" fill-opacity="0.72"/>
+    <rect x="200" y="159.6" width="24" height="4.6" rx="2.3" fill="#4f719c" fill-opacity="0.75"/>
+    <rect x="350" y="138.6" width="36" height="6" rx="3" fill="#93c5fd" fill-opacity="0.9"/>
+    <rect x="360" y="158.2" width="26" height="5" rx="2.5" fill="#6f8fb9" fill-opacity="0.8"/>
+
+    <!-- row 2 -->
+    <rect x="62" y="198" width="40" height="40" rx="11" fill="url(#pvFileB)"/>
+    <rect x="62.5" y="198.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.2"/>
+    <path d="M76.6 206H83.8L90 212.2V227.4A2.6 2.6 0 0 1 87.4 230H76.6A2.6 2.6 0 0 1 74 227.4V208.6A2.6 2.6 0 0 1 76.6 206Z" fill="#eef6ff" fill-opacity="0.95"/>
+    <path d="M83.8 206V211.4A0.8 0.8 0 0 0 84.6 212.2H90Z" fill="#1e40af" fill-opacity="0.45"/>
+    <rect x="77.6" y="217" width="8.8" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.72"/>
+    <rect x="77.6" y="221.4" width="6" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.5"/>
+    <rect x="114" y="204" width="48" height="8" rx="4" fill="#d5e3f6" fill-opacity="0.9"/>
+    <rect x="166" y="204" width="34" height="8" rx="4" fill="#5eead4" fill-opacity="0.5" filter="url(#pvGlow)"/>
+    <rect x="166" y="204" width="34" height="8" rx="4" fill="url(#pvHi)" fill-opacity="0.9"/>
+    <rect x="204" y="204" width="18" height="8" rx="4" fill="#7f9dc4" fill-opacity="0.85"/>
+    <rect x="167" y="215.4" width="32" height="2" rx="1" fill="url(#pvHi)" fill-opacity="0.7"/>
+    <path d="M114.6 225.2H118.2L119.6 226.9H125.2A1.1 1.1 0 0 1 126.3 228V231.4A1.1 1.1 0 0 1 125.2 232.5H114.6A1.1 1.1 0 0 1 113.5 231.4V226.3A1.1 1.1 0 0 1 114.6 225.2Z" fill="#54779f" fill-opacity="0.78"/>
+    <rect x="130" y="226.6" width="58" height="4.6" rx="2.3" fill="#5f82ad" fill-opacity="0.7"/>
+    <rect x="192" y="226.6" width="20" height="4.6" rx="2.3" fill="#466792" fill-opacity="0.75"/>
+    <rect x="350" y="205.6" width="36" height="6" rx="3" fill="#7ea2d0" fill-opacity="0.8"/>
+    <rect x="360" y="225.2" width="26" height="5" rx="2.5" fill="#587aa5" fill-opacity="0.8"/>
+
+    <!-- row 3 -->
+    <rect x="62" y="265" width="40" height="40" rx="11" fill="url(#pvFileC)"/>
+    <rect x="62.5" y="265.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+    <path d="M76.6 273H83.8L90 279.2V294.4A2.6 2.6 0 0 1 87.4 297H76.6A2.6 2.6 0 0 1 74 294.4V275.6A2.6 2.6 0 0 1 76.6 273Z" fill="#e8f2ff" fill-opacity="0.9"/>
+    <path d="M83.8 273V278.4A0.8 0.8 0 0 0 84.6 279.2H90Z" fill="#1e40af" fill-opacity="0.4"/>
+    <rect x="77.6" y="284" width="8.8" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.65"/>
+    <rect x="77.6" y="288.4" width="6" height="1.8" rx="0.9" fill="#2563eb" fill-opacity="0.45"/>
+    <rect x="114" y="271" width="52" height="8" rx="4" fill="#c5d6ec" fill-opacity="0.85"/>
+    <rect x="170" y="271" width="30" height="8" rx="4" fill="#5eead4" fill-opacity="0.42" filter="url(#pvGlow)"/>
+    <rect x="170" y="271" width="30" height="8" rx="4" fill="url(#pvHi)" fill-opacity="0.82"/>
+    <rect x="204" y="271" width="22" height="8" rx="4" fill="#7392b9" fill-opacity="0.8"/>
+    <rect x="171" y="282.4" width="28" height="2" rx="1" fill="url(#pvHi)" fill-opacity="0.6"/>
+    <path d="M114.6 292.2H118.2L119.6 293.9H125.2A1.1 1.1 0 0 1 126.3 295V298.4A1.1 1.1 0 0 1 125.2 299.5H114.6A1.1 1.1 0 0 1 113.5 298.4V293.3A1.1 1.1 0 0 1 114.6 292.2Z" fill="#4c6f99" fill-opacity="0.72"/>
+    <rect x="130" y="293.6" width="62" height="4.6" rx="2.3" fill="#5678a2" fill-opacity="0.68"/>
+    <rect x="196" y="293.6" width="22" height="4.6" rx="2.3" fill="#40618c" fill-opacity="0.72"/>
+    <rect x="350" y="272.6" width="36" height="6" rx="3" fill="#7094c2" fill-opacity="0.75"/>
+    <rect x="360" y="292.2" width="26" height="5" rx="2.5" fill="#50719b" fill-opacity="0.75"/>
+
+    <!-- guide dots: from the matched row to the close-up -->
+    <path d="M413 149C420 149 421.5 165 428.5 174.5" fill="none" stroke="url(#pvAccent)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 6.4" opacity="0.85"/>
+    <circle cx="413.4" cy="148.6" r="2.4" fill="#5eead4"/>
+
+    <!-- magnifier close-up -->
+    <circle cx="494" cy="188" r="80" fill="#38bdf8" fill-opacity="0.22" filter="url(#pvBloom)"/>
+    <path d="M538.5 232.5 584 278" fill="none" stroke="url(#pvHandle)" stroke-width="15" stroke-linecap="round"/>
+    <path d="M541 229.5 576 264.5" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="494" cy="188" r="63" fill="none" stroke="url(#pvRing)" stroke-width="9"/>
+    <path d="M432.1 177.1A63 63 0 0 1 472.5 129.2" fill="none" stroke="#ffffff" stroke-opacity="0.58" stroke-width="3" stroke-linecap="round"/>
+    <g clip-path="url(#pvLensClip)">
+      <circle cx="494" cy="188" r="58.5" fill="url(#pvLensGlass)"/>
+      <circle cx="468" cy="158" r="42" fill="#60a5fa" fill-opacity="0.16"/>
+      <!-- enlarged filename match -->
+      <rect x="448" y="157" width="26" height="12" rx="6" fill="#dbeafe" fill-opacity="0.95"/>
+      <rect x="478" y="157" width="38" height="12" rx="6" fill="#5eead4" fill-opacity="0.7" filter="url(#pvGlow)"/>
+      <rect x="478" y="157" width="38" height="12" rx="6" fill="url(#pvHi)"/>
+      <rect x="520" y="157" width="12" height="12" rx="6" fill="#8aa6c8" fill-opacity="0.85"/>
+      <rect x="479.5" y="175" width="35" height="3" rx="1.5" fill="url(#pvHi)" fill-opacity="0.95"/>
+      <rect x="479.5" y="175" width="35" height="3" rx="1.5" fill="#5eead4" fill-opacity="0.5" filter="url(#pvGlow)"/>
+      <!-- enlarged path -->
+      <path d="M461.6 185.2H465.4L466.8 186.9H472.8A1.1 1.1 0 0 1 473.9 188V191.4A1.1 1.1 0 0 1 472.8 192.5H461.6A1.1 1.1 0 0 1 460.5 191.4V186.3A1.1 1.1 0 0 1 461.6 185.2Z" fill="#7899c2" fill-opacity="0.85"/>
+      <rect x="478" y="186.4" width="34" height="5" rx="2.5" fill="#86a4cc" fill-opacity="0.8"/>
+      <rect x="516" y="186.4" width="12" height="5" rx="2.5" fill="#5e7fa8" fill-opacity="0.8"/>
+      <rect x="466" y="204" width="18" height="4" rx="2" fill="#60a5fa" fill-opacity="0.55"/>
+      <rect x="488" y="204" width="12" height="4" rx="2" fill="#38bdf8" fill-opacity="0.5"/>
+      <rect x="504" y="204" width="18" height="4" rx="2" fill="#2dd4bf" fill-opacity="0.5"/>
+      <!-- glass reflections and rim shade -->
+      <path d="M438.5 168C451 150 474 139 503 134L503 142C480 147 459 158 446 175Z" fill="#ffffff" fill-opacity="0.07"/>
+      <ellipse cx="461" cy="151" rx="24" ry="8" transform="rotate(-34 461 151)" fill="#ffffff" fill-opacity="0.12"/>
+      <circle cx="494" cy="188" r="58.5" fill="url(#pvLensShade)"/>
+      <circle cx="494" cy="188" r="58.5" fill="none" stroke="#ffffff" stroke-opacity="0.1"/>
+    </g>
+
+    <!-- sparkles -->
+    <circle cx="556" cy="118" r="15" fill="#38bdf8" fill-opacity="0.28" filter="url(#pvBloom)"/>
+    <path d="M556 107C557.1 113.4 560.6 116.9 567 118C560.6 119.1 557.1 122.6 556 129C554.9 122.6 551.4 119.1 545 118C551.4 116.9 554.9 113.4 556 107Z" fill="#bae6fd"/>
+    <path d="M579 137C579.8 140.6 581.4 142.2 585 143C581.4 143.8 579.8 145.4 579 149C578.2 145.4 576.6 143.8 573 143C576.6 142.2 578.2 140.6 579 137Z" fill="#7dd3fc" fill-opacity="0.95"/>
+    <circle cx="438" cy="116" r="2.6" fill="#5eead4" fill-opacity="0.9"/>
+    <circle cx="571" cy="117" r="1.6" fill="#e0f2fe" fill-opacity="0.8"/>
+    <circle cx="588" cy="160" r="2" fill="#7dd3fc" fill-opacity="0.65"/>
+  </g>
+  <rect x="0.5" y="0.5" width="639" height="359" rx="23.5" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+  </g>
+</svg>

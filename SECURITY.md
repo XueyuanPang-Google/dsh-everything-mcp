@@ -1,0 +1,65 @@
+# Security policy
+
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| 1.3.x (current) | Yes — security fixes land on `main` and in the next release |
+| 1.2.x and earlier | No |
+
+The version is declared in `package.json` and mirrored in `CHANGELOG.md` and the MCP server's
+`SERVER_VERSION`. This repository currently has no git tags or GitHub Releases; install the
+latest commit of `main` for fixes.
+
+## Reporting a vulnerability
+
+Please **do not** open a public issue for a suspected vulnerability. Use GitHub's private
+vulnerability reporting for this repository:
+
+<https://github.com/XueyuanPang-Google/dsh-everything-mcp/security/advisories/new>
+
+(**Security** tab → **Report a vulnerability**). Include:
+
+- the affected version or commit, and your Windows and DeepSeek Harness versions;
+- steps to reproduce, the impact, and any proof of concept you are comfortable sharing;
+- a suggested fix if you have one.
+
+Do not include personal data, access tokens or other secrets in a report. This is a volunteer
+project without a bug bounty or a guaranteed response time; the maintainer will acknowledge a
+report as soon as practical and coordinate disclosure with you.
+
+## Scope and security model
+
+- **Local only.** The bundle runs inside DeepSeek Harness on Windows. The MCP server is a stdio
+  JSON-RPC process with no network listener, no third-party npm dependencies, and it launches
+  `es.exe` / `Everything.exe` with fixed arguments through `child_process.spawn` (no shell).
+- **Action bridge.** `index.js` registers one exact route, `POST /everything-mcp/actions`, on the
+  Harness web server with `auth: 'required'`. Bodies must be JSON (`application/json`), are capped
+  at 16 KB, and only the actions `status`, `install`, `download` and `start` exist. A present
+  `Origin` must match `Host`, and `Sec-Fetch-Site: cross-site` is rejected.
+- **Local-only mutations.** `install`, `download` and `start` are refused unless the request's
+  `Host` is a loopback authority (`localhost`, `127.0.0.0/8`, `[::1]`). Non-local `status`
+  responses are redacted: executable paths, the download folder, winget path and error detail are
+  removed. Remote or paired browsers cannot trigger installs, downloads or starts.
+- **Winget.** Install and download invoke `winget` with fixed arguments for
+  `voidtools.Everything` from the official `winget` source, after an in-UI confirmation for
+  installs. They do not use a shell and do not accept user-supplied command arguments.
+- **Tools with desktop side effects.** `mcp__everything__show` and `mcp__everything__cli` act on
+  the local desktop and Everything database. Installation, uninstall, service, admin and USN
+  journal switches are rejected for both; `show.options` is checked by the same filter.
+- **Bundled binary.** `server/bin/es.exe` is voidtools' Everything Command Line Interface
+  1.1.0.27, unmodified. Its provenance, license text and SHA-256
+  (`5101B3A6D9542DE378E077F4B8C66C4E608D3BFF088092427749B65FBB18B342`) are recorded in
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CI fails if the hash changes from that
+  baseline; any intentional update must update the notice, the baseline and the release notes.
+- **Distribution.** The package is `private` and is not published to npm; it is installed from
+  this GitHub repository. There are no runtime npm dependencies, so the plugin adds no
+  third-party Node packages to a profile.
+
+## Out of scope
+
+- Vulnerabilities in DeepSeek Harness itself — report them to its maintainers.
+- Vulnerabilities in Everything or `es.exe` — report them to voidtools; this project only
+  redistributes the official `es.exe` unmodified.
+- Findings that require an attacker who can already execute code as the user, modify the user's
+  DSH profile or files, or control the local Everything installation.

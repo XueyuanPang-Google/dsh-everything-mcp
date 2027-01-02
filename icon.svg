@@ -1,32 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="iconTitle">
-  <title id="iconTitle">Everything Search for DeepSeek Harness</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-labelledby="emIconTitle">
+  <title id="emIconTitle">Everything search</title>
   <defs>
-    <linearGradient id="bg" x1="14" y1="6" x2="114" y2="122" gradientUnits="userSpaceOnUse">
+    <linearGradient id="emIconPaper" x1="6" y1="4" x2="21" y2="25.2" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#2563eb"/>
-      <stop offset="0.48" stop-color="#0ea5e9"/>
+      <stop offset="0.52" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="emIconLens" x1="17" y1="16.6" x2="30.8" y2="30.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#0ea5e9"/>
       <stop offset="1" stop-color="#0d9488"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.18" cy="0.08" r="0.9">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.38"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#042f2e" stop-opacity="0.28"/>
-    </linearGradient>
+    <mask id="emIconCut" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <path d="M9.2 4H15.4L20 8.6V21.8A3.4 3.4 0 0 1 16.6 25.2H9.2A3.4 3.4 0 0 1 5.8 21.8V7.4A3.4 3.4 0 0 1 9.2 4Z" fill="#fff"/>
+      <g fill="#000">
+        <rect x="8.8" y="11.7" width="7.8" height="2.2" rx="1.1"/>
+        <rect x="8.8" y="15.4" width="6" height="2.2" rx="1.1"/>
+        <rect x="8.8" y="19.1" width="4.6" height="2.2" rx="1.1"/>
+        <circle cx="23.4" cy="23" r="7.7"/>
+      </g>
+      <path d="M28.1 27.7 30.5 30.1" fill="none" stroke="#000" stroke-width="5.8" stroke-linecap="round"/>
+    </mask>
   </defs>
-  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
-  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#glow)"/>
-  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#shade)"/>
-  <rect x="3.25" y="3.25" width="121.5" height="121.5" rx="28.75" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="2.5"/>
-  <g fill="#ffffff">
-    <rect x="24" y="29" width="43" height="8" rx="4" opacity="0.96"/>
-    <rect x="24" y="43" width="33" height="8" rx="4" opacity="0.9"/>
-    <rect x="24" y="57" width="21" height="8" rx="4" opacity="0.82"/>
+  <path d="M9.2 4H15.4L20 8.6V21.8A3.4 3.4 0 0 1 16.6 25.2H9.2A3.4 3.4 0 0 1 5.8 21.8V7.4A3.4 3.4 0 0 1 9.2 4Z" fill="url(#emIconPaper)" mask="url(#emIconCut)"/>
+  <path d="M15.4 4L20 8.6H15.4Z" fill="#ffffff" fill-opacity="0.34"/>
+  <g fill="none">
+    <circle cx="23.4" cy="23" r="5" stroke="url(#emIconLens)" stroke-width="3"/>
+    <path d="M28.1 27.7 30.5 30.1" stroke="url(#emIconLens)" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M18.35 20.55A5 5 0 0 1 20.85 18.15" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1" stroke-linecap="round"/>
   </g>
-  <circle cx="78" cy="75" r="21" fill="#ffffff" fill-opacity="0.13" stroke="#ffffff" stroke-width="8.5"/>
-  <path d="M92 90 L105 103" fill="none" stroke="#ffffff" stroke-width="10.5" stroke-linecap="round"/>
-  <path d="M64.5 66 A16 16 0 0 1 75 60" fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="99" cy="31" r="3" fill="#ffffff" opacity="0.6"/>
-  <circle cx="108" cy="40" r="1.5" fill="#ffffff" opacity="0.42"/>
 </svg>

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ToolError,
@@ -12,6 +12,7 @@ import {
   buildShowArgs,
   assertSafeCommandArgs,
   tokenizeQuery,
+  queryTail,
   parseTsv,
   formatSearchOutput,
   formatEmptySearchResult,
@@ -19,6 +20,7 @@ import {
   missingEverythingMessage,
   notRunningEverythingMessage,
   run,
+  MAX_CAPTURE_BYTES,
   handleRequest,
 } from '../server/mcp-server.mjs';
 
@@ -181,4 +183,157 @@ test('run reports timeouts and honours abort signals', async () => {
   already.abort();
   const preCancelled = await run('does-not-exist', [], { signal: already.signal });
   assert.equal(preCancelled.failure, 'cancelled');
+});
+
+test('admin, config, file-list, rename and session switches are refused', () => {
+  const blocked = [
+    '-admin', '-ADMIN', '-index-as-admin', '-svc', '-config', '-config=C:\\everything.ini',
+    '-add-config', '-debug-log', '-debug', '-create-file-list', '-create-file-list-no-files',
+    '-create-file-list-exclude-files', '-create-file-list-include-only-folders',
+    '-rename', '-rename-list', '-move-to', '-move-to-list', '-copy-to', '-copy-to-list',
+    '-restore-session', '-restore-previous-session', '-app-data', '-no-app-data',
+  ];
+  for (const arg of blocked) {
+    assert.throws(() => assertSafeCommandArgs([arg]), ToolError, `expected ${arg} to be refused`);
+  }
+  assert.doesNotThrow(() => assertSafeCommandArgs([
+    '-admin-server-share-links', '-reindex', '-exit', '-save-db-now', '-startup', '-search', '-new-window',
+  ]));
+  assert.throws(() => buildShowArgs({ options: ['-config', 'C:\\everything.ini'] }), ToolError);
+  assert.throws(() => buildShowArgs({ options: ['-rename', 'a.txt'] }), ToolError);
+  assert.throws(() => buildShowArgs({ options: ['-admin'] }), ToolError);
+});
+
+test('show rejects string values that would be parsed as switches', () => {
+  for (const [field, value] of [
+    ['query', '-exit'], ['path', ' -config C:\\evil.ini'], ['filter', '-rename'], ['select', '-move-to'],
+  ]) {
+    assert.throws(
+      () => buildShowArgs({ [field]: value }),
+      (error) => error instanceof ToolError && /must not start with '-'/.test(error.message),
+      `expected ${field} to be rejected`,
+    );
+  }
+  assert.deepEqual(
+    buildShowArgs({ query: 'report', path: 'C:\\data', filter: 'Everything', select: 'a.txt' }),
+    ['-search', 'report', '-path', 'C:\\data', '-filter', 'Everything', '-select', 'a.txt'],
+  );
+  assert.deepEqual(buildShowArgs({ query: '."-notes"' }), ['-search', '."-notes"']);
+});
+
+test('queryTail refuses dash-leading terms unless quoted', () => {
+  assert.throws(() => queryTail('-exit', false), ToolError);
+  assert.throws(() => queryTail('-name', true), ToolError);
+  assert.throws(() => queryTail('report -export-csv C:\\out.csv', false), ToolError);
+  assert.deepEqual(queryTail('"-exit" report', false), ['"-exit"', 'report']);
+  assert.deepEqual(queryTail('ext:pdf report', false), ['ext:pdf', 'report']);
+  assert.deepEqual(queryTail('ext:pdf', true), ['-r', 'ext:pdf']);
+});
+
+test('search filter values that would be parsed as switches are refused', () => {
+  for (const field of ['path', 'parent']) {
+    assert.throws(
+      () => buildFilterArgs({ [field]: '-exit' }),
+      (error) => error instanceof ToolError && /must not start with '-'/.test(error.message),
+      `expected ${field} to be rejected`,
+    );
+  }
+  assert.deepEqual(buildFilterArgs({ path: 'C:\\data', parent: 'C:\\data' }), ['-path', 'C:\\data', '-parent', 'C:\\data']);
+});
+
+test('tools/call rejects show values and es queries starting with a dash', async () => {
+  const show = await handleRequest({ method: 'tools/call', params: { name: 'show', arguments: { query: '-exit' } } });
+  assert.equal(show.isError, true);
+  assert.match(show.content[0].text, /must not start with '-'/);
+  for (const tool of ['search', 'count', 'export']) {
+    const args = tool === 'export' ? { query: '-exit', output_path: join(tmpdir(), 'never-created.csv') } : { query: '-exit' };
+    const result = await handleRequest({ method: 'tools/call', params: { name: tool, arguments: args } });
+    assert.equal(result.isError, true, `${tool} should reject a dash-leading query`);
+    assert.match(result.content[0].text, /starts with '-'/);
+  }
+});
+
+test('run truncates captured stdout and stderr by byte limit', async () => {
+  const head = await run(process.execPath, ['-e', "process.stdout.write('a'.repeat(5000)); process.stderr.write('b'.repeat(5000));"], { maxOutputBytes: 1000 });
+  assert.equal(head.ok, true);
+  assert.equal(head.truncated, true);
+  assert.equal(head.stdoutTruncated, true);
+  assert.equal(head.stderrTruncated, true);
+  assert.equal(head.stdout.length, 1000);
+  assert.equal(head.stderr.length, 1000);
+  assert.equal(head.stdout.toString(), 'a'.repeat(1000));
+  assert.equal(head.stderr.toString(), 'b'.repeat(1000));
+
+  const tail = await run(process.execPath, ['-e', "process.stdout.write('0123456789'.repeat(500))"], { maxOutputBytes: 1000, keep: 'tail' });
+  assert.equal(tail.ok, true);
+  assert.equal(tail.truncated, true);
+  assert.equal(tail.stdout.length, 1000);
+  assert.equal(tail.stdout.toString(), '0123456789'.repeat(100));
+
+  const small = await run(process.execPath, ['-e', "process.stdout.write('ok')"], { maxOutputBytes: 1000 });
+  assert.equal(small.truncated, false);
+  assert.equal(small.stdout.toString(), 'ok');
+  assert.equal(typeof MAX_CAPTURE_BYTES, 'number');
+});
+
+test('run settles within the grace period when a descendant keeps stdio open', async () => {
+  const script = [
+    "const { spawn } = require('node:child_process');",
+    "spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: 'inherit' });",
+    'setTimeout(() => {}, 8000);',
+  ].join(' ');
+  const started = Date.now();
+  const result = await run(process.execPath, ['-e', script], { timeoutMs: 200 });
+  const elapsed = Date.now() - started;
+  assert.equal(result.ok, false);
+  assert.match(result.failure, /^timed out after 200 ms$/);
+  assert.ok(elapsed < 4000, `run took ${elapsed} ms to settle`);
+});
+
+test('run kills the whole process tree on cancellation', { skip: process.platform !== 'win32' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'everything-tree-'));
+  const pidFile = join(dir, 'grandchild.pid');
+  const script = [
+    "const { spawn } = require('node:child_process');",
+    "const fs = require('node:fs');",
+    "const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' });",
+    `fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
+    'setTimeout(() => {}, 30000);',
+  ].join(' ');
+  const controller = new AbortController();
+  const pending = run(process.execPath, ['-e', script], { timeoutMs: 10000, signal: controller.signal });
+  try {
+    let pid = null;
+    for (let i = 0; i < 50 && pid === null; i += 1) {
+      await new Promise((done) => setTimeout(done, 100));
+      if (existsSync(pidFile)) pid = Number(readFileSync(pidFile, 'utf8').trim()) || null;
+    }
+    assert.ok(pid, 'grandchild pid was not written');
+    controller.abort();
+    const result = await pending;
+    assert.equal(result.failure, 'cancelled');
+    let alive = true;
+    for (let i = 0; i < 40 && alive; i += 1) {
+      await new Promise((done) => setTimeout(done, 100));
+      try { process.kill(pid, 0); } catch { alive = false; }
+    }
+    assert.equal(alive, false, 'grandchild process is still running');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('locateEverythingExe ignores relative PATH entries', () => {
+  // Same drive as the process cwd so the PATH entry is a genuinely relative path.
+  const dir = mkdtempSync(join(process.cwd(), '.tmp-everything-path-'));
+  try {
+    const exe = join(dir, 'Everything.exe');
+    writeFileSync(exe, '');
+    const relativeDir = relative(process.cwd(), dir);
+    assert.ok(relativeDir !== '' && !relativeDir.startsWith('..'));
+    assert.equal(locateEverythingExe({ candidates: [], pathEnv: `.;${relativeDir}` }), null);
+    assert.equal(locateEverythingExe({ candidates: [], pathEnv: dir }), exe);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
