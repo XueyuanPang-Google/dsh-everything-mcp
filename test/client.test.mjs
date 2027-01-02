@@ -101,12 +101,12 @@ plugin.apply({
   },
   slots: {
     inject(owner, callback) {
-      assert.equal(owner, 'settings.section');
+      assert.ok(['settings.section', 'settings.section.icon', 'plugins.bundle.settings'].includes(owner), owner);
       return callback();
     },
     register(options, component) {
       slotCalls.push({ options, component });
-      registeredComponent = component;
+      if (options.name === 'settings.section') registeredComponent = component;
       return () => {};
     }
   }
@@ -213,7 +213,17 @@ function createRuntime(handler) {
       rt.document.activeElement = element;
     };
     if (props.ref && typeof props.ref === 'object') rt.newRefs.set(props.ref, element);
+    element.parentElement = null;
+    element.contains = (node) => {
+      for (let current = node; current; current = current.parentElement) {
+        if (current === element) return true;
+      }
+      return false;
+    };
     element.children = props.children === undefined ? [] : renderNode(props.children, path + '/' + String(type));
+    for (const child of element.children) {
+      if (child && typeof child === 'object') child.parentElement = element;
+    }
     return element;
   };
   rt.render = () => {
@@ -363,17 +373,26 @@ const missingStatus = {
   local: true
 };
 
-test('registers one settings.section entry with all DSH built-in locales and clean dictionaries', async () => {
+test('registers settings, icon and bundle settings entries with all DSH built-in locales and clean dictionaries', async () => {
   assert.equal(definition.id, '@local/everything-mcp');
   assert.deepEqual(plugin.inject, ['slots', 'locale']);
   assert.equal(localeCalls.length, 1);
   assert.equal(localeCalls[0].ns, 'everythingUi');
-  assert.equal(slotCalls.length, 1);
-  assert.equal(slotCalls[0].options.name, 'settings.section');
-  assert.equal(slotCalls[0].options.id, 'everything-search');
-  assert.equal(slotCalls[0].options.order, 35);
-  assert.equal(slotCalls[0].options.locale, 'everythingUi');
-  assert.equal(slotCalls[0].options.label(), 'Everything search');
+  assert.equal(slotCalls.length, 3);
+  const sectionCall = slotCalls.find((call) => call.options.name === 'settings.section');
+  const iconCall = slotCalls.find((call) => call.options.name === 'settings.section.icon');
+  const bundleCall = slotCalls.find((call) => call.options.name === 'plugins.bundle.settings');
+  assert.ok(sectionCall && iconCall && bundleCall);
+  assert.equal(sectionCall.options.id, 'everything-search');
+  assert.equal(sectionCall.options.order, 35);
+  assert.equal(sectionCall.options.locale, 'everythingUi');
+  assert.equal(sectionCall.options.label(), 'Everything search');
+  assert.equal(iconCall.options.id, 'everything-search', 'icon id must match the settings section id');
+  assert.equal(iconCall.options.locale, undefined);
+  assert.equal(bundleCall.options.id, 'everything-environment');
+  assert.equal(bundleCall.options.order, 20);
+  assert.equal(bundleCall.options.locale, 'everythingUi');
+  assert.equal(bundleCall.options.label, undefined);
   const dict = localeCalls[0].dict;
   assert.deepEqual(Object.keys(dict).sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']);
   const enKeys = Object.keys(dict.en).sort();
@@ -390,7 +409,11 @@ test('registers one settings.section entry with all DSH built-in locales and cle
       assert.equal(placeholders(dict[locale][key]), placeholders(dict.en[key]), 'placeholders ' + locale + '.' + key);
     }
   }
+  for (const locale of Object.keys(dict)) {
+    assert.ok(dict[locale].missingCustom.includes('DSH'), 'missingCustom tells ' + locale + ' users to restart DSH');
+  }
   const source = await readFile(new URL('../client.js', import.meta.url), 'utf8');
+  assert.ok(source.trimStart().startsWith('window.__ModuleLoader__.load({'), 'no top-level declarations outside the module factory');
   for (const key of enKeys) {
     assert.ok(source.split(key).length - 1 >= 9, 'unused dictionary key ' + key);
   }
@@ -453,6 +476,16 @@ test('accessible card, live regions, confirm focus, Escape handling and double-c
     assert.equal(buttonByText(tree, 'Install Everything').props['aria-expanded'], 'true');
     let confirmBtn = buttonByText(tree, 'Confirm install');
     assert.equal(rt.document.activeElement, confirmBtn, 'opening focuses the confirm button');
+    assert.equal(confirmBtn.props['aria-describedby'], confirmRegion.props['aria-labelledby'], 'confirm button is described by the UAC warning');
+
+    // A dialog opened above the card owns Escape while focus has moved outside the confirmation UI.
+    const confirmFocus = rt.document.activeElement;
+    rt.document.activeElement = rt.document.body;
+    rt.document.dispatchEvent({ type: 'keydown', key: 'Escape', defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
+    await flush(rt);
+    assert.equal(buttonByText(rt.rootTree, 'Install Everything').props['aria-expanded'], 'true', 'Escape outside the confirmation UI is ignored');
+    rt.document.activeElement = confirmFocus;
+    region = allNodes(rt.rootTree, (node) => node.type === 'div' && node.props.role === 'region')[0];
 
     region.props.onKeyDown({ key: 'Escape', defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
     await flush(rt);
@@ -780,5 +813,85 @@ test('host verification failures verify-failed and download-empty are localized 
   } finally {
     rt.unmount();
     restoreGlobals();
+  }
+});
+
+test('bundle settings slot renders only for this bundle and SVG gradients stay unique', async () => {
+  const rt = createRuntime(() => Promise.resolve(jsonResponse(missingStatus)));
+  const restoreGlobals = withGlobals(rt);
+  try {
+    const bundleCall = slotCalls.find((call) => call.options.name === 'plugins.bundle.settings');
+    const iconCall = slotCalls.find((call) => call.options.name === 'settings.section.icon');
+    const t = tFor('en');
+    assert.equal(bundleCall.component({ t, subject: undefined }), null);
+    assert.equal(bundleCall.component({ t, subject: { kind: 'row', pkg: { name: '@local/everything-mcp' }, row: {} } }), null);
+    assert.equal(bundleCall.component({ t, subject: { kind: 'bundle', pkg: { name: 'another-bundle' } } }), null);
+
+    rt.mount(bundleCall.component, { t, subject: { kind: 'bundle', pkg: { name: '@local/everything-mcp' } } });
+    await flush(rt);
+    const bundleTree = rt.rootTree;
+    assert.equal(allNodes(bundleTree, (node) => node.type === 'h2').length, 0, 'no full-page heading inside the Settings tab');
+    assert.equal(textOf(allNodes(bundleTree, (node) => node.type === 'h3')[0]), 'Everything environment');
+    assert.equal(allNodes(bundleTree, (node) => node.type === 'style').length, 1);
+
+    rt.unmount();
+    rt.mount(registeredComponent, { t });
+    await flush(rt);
+    const gradients = allNodes(rt.rootTree, (node) => node.type === 'linearGradient');
+    assert.equal(gradients.length, 2);
+    const gradientIds = new Set(gradients.map((node) => node.props.id));
+    assert.equal(gradientIds.size, 2, 'each Mark gets a unique gradient id');
+    const gradientRects = allNodes(rt.rootTree, (node) => node.type === 'rect' && String(node.props.fill || '').startsWith('url(#'));
+    assert.equal(gradientRects.length, 2);
+    for (const rect of gradientRects) {
+      const id = String(rect.props.fill).slice(5, -1);
+      assert.ok(gradientIds.has(id), 'gradient reference resolves: ' + id);
+    }
+
+    rt.unmount();
+    rt.mount(iconCall.component, { size: 16, active: true });
+    const iconTree = rt.rootTree;
+    assert.equal(iconTree.type, 'svg');
+    assert.equal(iconTree.props.width, 16);
+    assert.equal(iconTree.props.height, 16);
+    assert.equal(iconTree.props['aria-hidden'], 'true');
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});
+
+test('silent polling keeps an action error visible until the user retries', async () => {
+  const originalSetInterval = globalThis.setInterval;
+  const originalClearInterval = globalThis.clearInterval;
+  const intervals = [];
+  globalThis.setInterval = (fn, ms) => { const id = 700 + intervals.length; intervals.push({ id, fn, ms }); return id; };
+  globalThis.clearInterval = () => {};
+  const rt = createRuntime((call) => {
+    if (call.action === 'status') return Promise.resolve(jsonResponse(missingStatus));
+    if (call.action === 'install') return Promise.reject(new Error('network down'));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    assert.equal(intervals.length, 1);
+    click(buttonByText(rt.rootTree, 'Install Everything'));
+    await flush(rt);
+    click(buttonByText(rt.rootTree, 'Confirm install'));
+    await flush(rt);
+    const alertText = () => textOf(allNodes(rt.rootTree, (node) => node.type === 'div' && node.props.role === 'alert')[0]);
+    assert.ok(alertText().length > 0, 'action failure is announced');
+    const before = alertText();
+    intervals[0].fn();
+    await flush(rt);
+    assert.equal(alertText(), before, 'successful silent status refresh must not erase the action error');
+    assert.ok(alertText().length > 0);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+    globalThis.setInterval = originalSetInterval;
+    globalThis.clearInterval = originalClearInterval;
   }
 });

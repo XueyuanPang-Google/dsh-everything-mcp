@@ -6,6 +6,13 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  BUNDLED_ES_PATH,
+  locateEverythingExe as sharedLocateEverythingExe,
+  pathSearchDirs as sharedPathSearchDirs,
+  resolveEsPath,
+} from '../lib/everything-paths.mjs';
+import { firstLine } from '../lib/text.mjs';
+import {
   ToolError,
   SERVER_VERSION,
   buildFilterArgs,
@@ -16,6 +23,8 @@ import {
   parseTsv,
   formatSearchOutput,
   formatEmptySearchResult,
+  formatTruncatedEmptySearchResult,
+  pathSearchDirs,
   locateEverythingExe,
   missingEverythingMessage,
   notRunningEverythingMessage,
@@ -52,6 +61,22 @@ test('formatSearchOutput keeps normal pages intact and pages by emitted count', 
   const lines = page.split('\n');
   assert.match(lines[1], /returned=50 offset=50/);
   assert.ok(lines[lines.length - 1].includes('repeat with offset=100'));
+});
+
+test('formatSearchOutput never suggests retrying the same offset when one row exceeds the budget', () => {
+  const huge = 'C:\\' + 'x'.repeat(9000) + '.txt';
+  const output = formatSearchOutput({ query: 'ext:txt', total: 5, offset: 10, header: ['Filename'], rows: [[huge]] });
+  assert.match(output, /^# total=5 returned=0 offset=10$/m);
+  assert.match(output, /cannot fit even one complete row/);
+  assert.match(output, /use fewer columns, lower max_results, or export/);
+  assert.doesNotMatch(output, /continue with offset=10/);
+  assert.doesNotMatch(output, /repeat with offset=10/);
+  assert.doesNotMatch(output, /x{100}/, 'the oversized row is not cut in half');
+
+  const truncated = formatTruncatedEmptySearchResult('ext:txt', 42, 0);
+  assert.match(truncated, /^# total=42 returned=0 offset=0$/m);
+  assert.match(truncated, /does not mean the query matched nothing/);
+  assert.doesNotMatch(truncated, /no matching items/);
 });
 
 test('empty search results distinguish past-the-end offsets from no matches', () => {
@@ -92,6 +117,11 @@ test('installation, service and journal switches are refused', () => {
     '-stop-service', '-start-client-service', '-delete-usn-journal',
     '-create-usn-journal', '-enable-run-as-admin', '-disable-update-notification',
     '-uninstall-service=1',
+    '/uninstall-service', '/install-service', '/admin', '/config', '/debug-log',
+    '-uninstallservice', '-installservice', '-startservice', '-deleteusnjournal',
+    '-addconfig', '-createfilelist', '-renamelist', '-moveto', '-copyto',
+    '-restoresession', '-restoreprevioussession', '-enablerunasadmin',
+    '-disableupdatenotification', '-startclientservice', '-stopservice',
   ];
   for (const arg of blocked) {
     assert.throws(() => assertSafeCommandArgs([arg]), ToolError, `expected ${arg} to be refused`);
@@ -99,7 +129,24 @@ test('installation, service and journal switches are refused', () => {
   assert.doesNotThrow(() => assertSafeCommandArgs(['-reindex', '-exit', '-save-db-now', '-startup', '-folders', 'D:\\data', '-new-window', '-search', 'todo']));
   assert.throws(() => buildShowArgs({ options: ['-uninstall-service'] }), ToolError);
   assert.throws(() => buildShowArgs({ options: ['-new-window -uninstall-service'] }), ToolError);
+  assert.throws(() => buildShowArgs({ options: ['-new-window /uninstall-service'] }), ToolError);
+  assert.throws(() => buildShowArgs({ query: '/version' }), ToolError);
+  assert.throws(() => buildShowArgs({ path: '/tmp' }), ToolError);
+  assert.throws(() => buildShowArgs({ filter: '/admin' }), ToolError);
+  assert.throws(() => buildShowArgs({ select: '-uninstall-service' }), ToolError);
+  assert.throws(() => buildFilterArgs({ path: '/version' }), ToolError);
+  assert.throws(() => buildFilterArgs({ parent: '-config' }), ToolError);
   assert.deepEqual(buildShowArgs({ options: ['-new-window', '-zoom 150'] }), ['-new-window', '-zoom', '150']);
+});
+
+test('query terms starting with a slash cannot become es.exe switches', () => {
+  for (const query of ['/version', '/exit', '/export-csv C:\\temp\\x.csv', 'ext:exe /version', 'foo /reindex bar']) {
+    assert.throws(() => queryTail(query, false), (error) => error instanceof ToolError && /starts with '-' or '\/'/.test(error.message), query);
+  }
+  assert.throws(() => queryTail('/version', true), ToolError);
+  assert.deepEqual(queryTail('ext:exe', false), ['ext:exe']);
+  assert.deepEqual(queryTail('"C:\\a b\\c.txt"', false), ['"C:\\a b\\c.txt"']);
+  assert.deepEqual(queryTail('"/version"', false), ['"/version"'], 'quoted slash terms remain searchable');
 });
 
 test('tools/call refuses unsafe switches before starting Everything', async () => {
@@ -336,4 +383,32 @@ test('locateEverythingExe ignores relative PATH entries', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('mcp-server re-exports the shared Everything path helpers', () => {
+  assert.equal(pathSearchDirs, sharedPathSearchDirs);
+  assert.equal(locateEverythingExe, sharedLocateEverythingExe);
+  const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
+  assert.equal(BUNDLED_ES_PATH, join(repoRoot, 'server', 'bin', 'es.exe'));
+  assert.equal(resolveEsPath({ EVERYTHING_ES_PATH: '  D:\\tools\\es.exe  ' }), 'D:\\tools\\es.exe');
+  assert.equal(resolveEsPath({ EVERYTHING_ES_PATH: '   ' }), BUNDLED_ES_PATH);
+  assert.equal(resolveEsPath({}), BUNDLED_ES_PATH);
+});
+
+test('locateEverythingExe honours EVERYTHING_EXE_PATH and the Path variable', () => {
+  const dir = mkdtempSync(join(process.cwd(), '.tmp-mcp-exe-'));
+  try {
+    const exe = join(dir, 'Everything.exe');
+    writeFileSync(exe, '');
+    assert.equal(locateEverythingExe({ env: { EVERYTHING_EXE_PATH: `  ${exe}  ` }, pathEnv: '' }), exe);
+    assert.equal(locateEverythingExe({ candidates: [], env: { Path: dir } }), exe);
+    assert.equal(locateEverythingExe({ candidates: ['', '   '], pathEnv: '' }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('shared firstLine feeds the status version lines', () => {
+  assert.equal(firstLine('1.1.0.27\r\nsecond'), '1.1.0.27');
+  assert.equal(firstLine('\r\n'), null);
 });

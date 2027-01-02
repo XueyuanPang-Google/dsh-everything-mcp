@@ -4,20 +4,23 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { locateEverythingExe, resolveEsPath } from './lib/everything-paths.mjs';
+import { systemTool, terminateProcessTree } from './lib/system-tool.mjs';
+import { cleanOutput, firstLine } from './lib/text.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+export { pathSearchDirs } from './lib/everything-paths.mjs';
+export { cleanOutput };
+
 const ROUTE_PATH = '/everything-mcp/actions';
-const BUNDLED_ES_PATH = path.join(HERE, 'server', 'bin', 'es.exe');
 function esPath() {
-  const configured = typeof process.env.EVERYTHING_ES_PATH === 'string' ? process.env.EVERYTHING_ES_PATH.trim() : '';
-  return configured || BUNDLED_ES_PATH;
+  return resolveEsPath();
 }
 const WEBSITE_URL = 'https://www.voidtools.com/';
 const DOWNLOAD_URL = 'https://www.voidtools.com/downloads/';
 const DOWNLOAD_FOLDER_NAME = 'Everything';
 const DOWNLOADS_KNOWN_FOLDER_GUID = '{374DE290-123F-4565-9164-39C4925E467B}';
-const USER_SHELL_FOLDERS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
+const USER_SHELL_FOLDERS_SUBKEY = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
+const USER_SHELL_FOLDERS_KEY = 'HKCU\\' + USER_SHELL_FOLDERS_SUBKEY;
 const SHELL_FOLDERS_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders';
 const STATUS_CACHE_TTL_MS = 2000;
 const WINGET_CACHE_TTL_MS = 60000;
@@ -39,64 +42,15 @@ export function resetHostCaches() {
   downloadDirInflight = null;
 }
 
-function exeCandidates(env = process.env) {
-  return [
-    env.EVERYTHING_EXE_PATH,
-    'C:\\Program Files\\Everything\\Everything.exe',
-    'C:\\Program Files (x86)\\Everything\\Everything.exe',
-  ].map((candidate) => (typeof candidate === 'string' ? candidate.trim() : candidate)).filter(Boolean);
-}
 const ACTIONS = new Set(['status', 'install', 'download', 'start']);
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function firstLine(text) {
-  return String(text ?? '').trim().split(/\r?\n/)[0] || null;
-}
-
-export function cleanOutput(text) {
-  return String(text ?? '')
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-    .replace(/\r/g, '\n')
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== '')
-    .join('\n')
-    .trim();
-}
-
-/** PATH entries to search: trim quotes, ignore empty and relative entries (they would resolve against the process cwd). */
-export function pathSearchDirs(pathEnv) {
-  const dirs = [];
-  for (const rawDir of String(pathEnv ?? '').split(path.delimiter)) {
-    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1').trim();
-    if (dir === '' || !path.isAbsolute(dir)) continue;
-    dirs.push(dir);
-  }
-  return dirs;
-}
-
-export function locateExe({ candidates, pathEnv, env = process.env } = {}) {
-  const list = candidates ?? exeCandidates(env);
-  for (const candidate of list) {
-    if (typeof candidate === 'string' && candidate !== '' && existsSync(candidate)) return candidate;
-  }
-  const rawPath = pathEnv ?? (env.PATH || env.Path || '');
-  for (const dir of pathSearchDirs(rawPath)) {
-    const candidate = path.join(dir, 'Everything.exe');
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
-/** Absolute path of a Windows system tool; never resolved through a relative PATH or cwd. */
-function systemTool(name, env = process.env, exists = existsSync) {
-  const root = typeof env.SystemRoot === 'string' ? env.SystemRoot.trim() : '';
-  if (root === '' || !path.win32.isAbsolute(root)) return null;
-  const candidate = path.win32.join(root, 'System32', name);
-  return exists(candidate) ? candidate : null;
+/** Locate Everything.exe from explicit candidates or absolute PATH entries (shared with the MCP server). */
+export function locateExe(options = {}) {
+  return locateEverythingExe(options);
 }
 
 export function isLoopbackAddress(address) {
@@ -112,6 +66,16 @@ export function isLoopbackHost(hostHeader) {
   } catch {
     return false;
   }
+}
+
+/** Whether a request comes from the local machine: loopback TCP peer, loopback Host, no proxy forwarding headers. */
+export function isLocalRequest(req) {
+  const headers = req?.headers ?? {};
+  if (!isLoopbackHost(headers.host)) return false;
+  if (headers['x-forwarded-for'] || headers.forwarded || headers['x-real-ip']) return false;
+  const remote = req?.socket?.remoteAddress;
+  if (typeof remote === 'string' && remote !== '' && !isLoopbackAddress(remote)) return false;
+  return true;
 }
 
 /** Desktop forwarding removes Origin; when an Origin is present it must match Host after WHATWG normalization. */
@@ -136,21 +100,6 @@ function redactStatus(status) {
   delete safe.downloadDir;
   delete safe.esError;
   return safe;
-}
-
-function terminateProcessTree(child) {
-  if (!child || !child.pid) return;
-  if (process.platform === 'win32') {
-    const taskkill = systemTool('taskkill.exe');
-    if (taskkill) {
-      try {
-        const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-        killer.on('error', () => {});
-        killer.unref();
-      } catch { /* fall back to child.kill below */ }
-    }
-  }
-  try { child.kill(); } catch { /* already gone */ }
 }
 
 function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {}) {
@@ -291,7 +240,7 @@ async function resolveKnownDownloadsFolder({ env = process.env, run = runCommand
 async function resolveDownloadsFolderViaPowerShell({ env = process.env, run = runCommand, exists = existsSync } = {}) {
   const psExe = systemTool(path.win32.join('WindowsPowerShell', 'v1.0', 'powershell.exe'), env, exists);
   if (!psExe) return null;
-  const script = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; [Environment]::ExpandEnvironmentVariables([string][Microsoft.Win32.Registry]::GetValue('${USER_SHELL_FOLDERS_KEY}','${DOWNLOADS_KNOWN_FOLDER_GUID}'))`;
+  const script = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${USER_SHELL_FOLDERS_SUBKEY}'); if ($null -eq $key) { exit 1 }; $value=$key.GetValue('${DOWNLOADS_KNOWN_FOLDER_GUID}'); if ($null -eq $value) { exit 1 }; [Environment]::ExpandEnvironmentVariables([string]$value)`;
   const result = await run(psExe, ['-NoProfile', '-NonInteractive', '-Command', script], { timeoutMs: 8000 });
   if (!result.ok) return null;
   const value = (firstLine(result.stdout) ?? '').trim();
@@ -414,7 +363,7 @@ export async function listDownloadFiles(dir) {
     for (const entry of entries) {
       if (!entry.isFile()) continue;
       const info = await stat(path.join(dir, entry.name));
-      files.push({ name: entry.name, size: info.size });
+      files.push({ name: entry.name, size: info.size, mtimeMs: info.mtimeMs });
     }
     return files;
   } catch {
@@ -480,9 +429,12 @@ export function evaluateInstallResult({ outcome, after } = {}) {
 }
 
 /** Download only counts as success when winget exits cleanly AND fresh installer files appeared. */
-export function evaluateDownloadResult({ outcome, newFiles = [] } = {}) {
+export function evaluateDownloadResult({ outcome, newFiles = [], existingInstallers = [] } = {}) {
   const created = Array.isArray(newFiles) ? newFiles : [];
   if (outcome?.ok && created.length > 0) return { ok: true, message: 'Everything installer downloaded.' };
+  if (outcome?.ok && Array.isArray(existingInstallers) && existingInstallers.length > 0) {
+    return { ok: true, alreadyDownloaded: true, message: 'Everything installer is already in the download folder.' };
+  }
   if (outcome?.ok) {
     return {
       ok: false,
@@ -539,17 +491,21 @@ export async function downloadEverything(deps = {}) {
   const downloadDir = deps.downloadDir ?? await resolveDir({ env: deps.env, platform, run, exists: deps.exists });
   const outcome = await withBusy('download', async () => {
     await mkdir(downloadDir, { recursive: true });
-    const previous = new Map((await listDownloadFiles(downloadDir)).map((file) => [file.name, file.size]));
+    const previous = new Map((await listDownloadFiles(downloadDir)).map((file) => [file.name, file]));
     const result = await runWingetCompat(run, before.wingetPath, [
       ...WINGET_DOWNLOAD_BASE_ARGS, '--download-directory', downloadDir, '--accept-source-agreements',
     ], WINGET_DOWNLOAD_OPTIONAL_FLAGS, { timeoutMs: 180000 });
     const files = await listDownloadFiles(downloadDir);
-    const newFiles = files.filter((file) => !previous.has(file.name) || previous.get(file.name) !== file.size);
-    return { result, files, newFiles };
+    const newFiles = files.filter((file) => {
+      const old = previous.get(file.name);
+      return !old || old.size !== file.size || old.mtimeMs !== file.mtimeMs;
+    });
+    const existingInstallers = files.filter((file) => /^Everything.*\.(?:exe|msi)$/i.test(file.name));
+    return { result, files, newFiles, existingInstallers };
   });
   if (outcome.code === 'busy') return outcome;
-  const { result, files, newFiles } = outcome;
-  const verdict = evaluateDownloadResult({ outcome: result, newFiles });
+  const { result, files, newFiles, existingInstallers } = outcome;
+  const verdict = evaluateDownloadResult({ outcome: result, newFiles, existingInstallers });
   return {
     ...verdict,
     exitCode: result.code ?? null,
@@ -682,7 +638,7 @@ export function createActionHandler() {
         send(400, { ok: false, code: 'invalid-action', message: 'Unknown action.' });
         return;
       }
-      const local = isLoopbackHost(host);
+      const local = isLocalRequest(req);
       if (action !== 'status' && !local) {
         send(403, { ok: false, code: 'local-only', message: 'This action is only available from the local machine.' });
         return;

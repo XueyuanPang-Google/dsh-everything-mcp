@@ -2,8 +2,65 @@
 
 All notable changes to **Everything Search for DeepSeek Harness** (`@local/everything-mcp`).
 This project follows [Semantic Versioning](https://semver.org/). Versions are recorded in
-`package.json`, the MCP server's `SERVER_VERSION` and this file; the repository does not yet
-publish npm packages or GitHub Releases, and `private: true` keeps the package off npm.
+`package.json`, the MCP server's `SERVER_VERSION` and this file. Tagged GitHub Releases are
+published from `v1.3.0` onward; npm packages are not published yet, and `private: true` keeps the
+package off npm.
+
+## [1.4.0] — 2027-01-03
+
+### Added
+
+- **Direct environment card on the bundle's Settings tab**: a `plugins.bundle.settings`
+  registration renders the card for this bundle only, above the Included components list, in
+  addition to the existing DSH Settings entry and the `everything-ui` row's Configure page.
+- **Settings navigation icon**: `settings.section.icon` (id `everything-search`) reuses the
+  Everything mark, and each mark now gets a unique SVG gradient id so multiple cards on one page
+  cannot collide.
+- **Shared Host/MCP helpers** in `lib/`: `everything-paths.mjs` (bundled `es.exe`, EXE candidates,
+  absolute `PATH` lookup, `Everything.exe` discovery), `system-tool.mjs` (absolute SystemRoot
+  tool lookup and process-tree termination) and `text.mjs` (`firstLine`, `cleanOutput`).
+
+### Changed
+
+- **MCP switch guard normalises before matching**: leading `-` and `/`, case, and omitted internal
+  hyphens are all handled, so `/uninstall-service`, `-uninstallservice`, `-addconfig`,
+  `-createfilelist`, `-renamelist`, `-moveto` and similar switches are refused in `cli` and
+  `show.options`. Query terms and `show`/filter string values beginning with `-` or `/` are also
+  rejected because `es.exe` / `Everything.exe` would parse them as switches.
+- **Local-only Host actions** now require a loopback TCP peer, a loopback `Host` header and no
+  `X-Forwarded-For` / `Forwarded` / `X-Real-IP` header; a forged loopback `Host` from a remote
+  connection is no longer enough. The reverse-proxy limitation is documented in `SECURITY.md`.
+- **Downloads folder fallback**: the Windows PowerShell 5.1 reader now uses
+  `[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(...).GetValue(...)` with the valid subkey
+  path, so non-ASCII profile paths and OneDrive redirection resolve correctly when `reg.exe`
+  output is garbled.
+- **Repeated downloads**: installer files are compared by name, size and mtime, and a successful
+  winget run with an existing matching `Everything*.exe`/`.msi` in the download folder is reported
+  as already downloaded instead of `download-empty`.
+- **Search output budget**: when even one complete row cannot fit in 8000 characters, the result
+  explains how to narrow the query/columns or export and never suggests retrying the same offset;
+  truncated output with zero complete rows no longer claims there were no matches.
+- **Card robustness**: silent status polling no longer clears an install/download/start error;
+  Escape closes the install confirmation only while focus is inside it (or on the trigger button),
+  so dialogs opened above the card keep their Escape; the confirm button is described by the UAC
+  warning; every locale's `missingCustom` tells users to restart DSH after setting
+  `EVERYTHING_EXE_PATH`; the module factory no longer declares a top-level `const` in the main realm.
+- **Packaging and CI**: `lib/` is included in `package.json` `files`, `scripts/verify-pack.mjs` and
+  CI syntax checks; the pack verifier runs a fixed `npm pack --dry-run --json` command without
+  `shell: true` and no longer triggers Node's DEP0190 warning.
+- **Documentation and metadata**: README/INSTALL describe the three card locations, the repository
+  layout and version 1.4.0; locale metadata mentions all three entry points; `SECURITY.md`
+  supports 1.4.x and describes the release/tag situation; skill references list every blocked
+  switch category and the 8000-character output budget.
+
+### Fixed
+
+- `mcp-server` no longer returns an infinite same-offset paging hint for an oversized single row,
+  and a byte-truncated capture with no complete row is reported as truncation, not as "no matches".
+- Host and MCP regression suites now cover remote-socket + forged-Host mutations, forwarded
+  headers, `Sec-Fetch-Site`, non-JSON content types, route registration, `/`-prefixed and
+  hyphenless switches, slash-leading queries, truncated/oversized output, and the PowerShell
+  fallback script.
 
 ## [1.3.0] — 2027-01-02
 
@@ -80,5 +137,6 @@ publish npm packages or GitHub Releases, and `private: true` keeps the package o
 - `1.0.0` and `1.1.0` were internal development iterations and were never released under
   separate versions; the first versioned commit in this repository is `1.2.0`.
 
-[1.3.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/commits/main
+[1.4.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.4.0
+[1.3.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.3.0
 [1.2.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/commits/main

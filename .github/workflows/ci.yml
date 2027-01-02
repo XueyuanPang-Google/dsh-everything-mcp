@@ -33,6 +33,12 @@ jobs:
       - name: Syntax check server/mcp-server.mjs
         run: node --check server/mcp-server.mjs
 
+      - name: Syntax check shared lib modules
+        run: |
+          node --check lib/everything-paths.mjs
+          node --check lib/system-tool.mjs
+          node --check lib/text.mjs
+
       - name: Unit tests
         run: npm test
 
@@ -50,7 +56,25 @@ jobs:
             Write-Error "Version mismatch: package.json=$($pkg.version), SERVER_VERSION=$($match.Groups[1].Value)"
             exit 1
           }
-          Write-Host "Version $($pkg.version) is consistent between package.json and server/mcp-server.mjs."
+          $changelog = Get-Content -Raw CHANGELOG.md
+          $latest = [regex]::Match($changelog, '(?m)^## \[([^\]]+)\]')
+          if (-not $latest.Success -or $latest.Groups[1].Value -ne $pkg.version) {
+            Write-Error "CHANGELOG.md latest heading does not match package.json version $($pkg.version)"
+            exit 1
+          }
+          foreach ($doc in @('README.md', 'README.en.md', 'docs/INSTALL.md')) {
+            if (-not (Select-String -Path $doc -SimpleMatch $pkg.version -Quiet)) {
+              Write-Error "$doc does not mention the current version $($pkg.version)"
+              exit 1
+            }
+          }
+          $security = Get-Content -Raw SECURITY.md
+          $series = $pkg.version -replace '\.\d+$', ''
+          if (-not $security.Contains("$series.x (current)")) {
+            Write-Error "SECURITY.md does not list $series.x (current) as supported"
+            exit 1
+          }
+          Write-Host "Version $($pkg.version) is consistent across package.json, SERVER_VERSION, CHANGELOG.md, README files, INSTALL and SECURITY."
 
       - name: Verify bundled es.exe SHA-256
         shell: pwsh

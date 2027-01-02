@@ -37,7 +37,7 @@
 | 🧠 **为 Agent 而设计** | 6 个职责清晰的 MCP 工具，保留 Everything 完整查询语法；结果带可信计数、整行截断与可继续的 `offset`。 |
 | 🛡️ **结果可信、有护栏** | 区分“无匹配 / 索引为空 / offset 越界”；`show` 与 `cli` 拒绝安装、卸载、服务、管理员权限与 USN 日志类开关。 |
 | 🪟 **真·开箱即用** | 零 npm 运行时依赖；MCP 服务运行在 DSH 自己的 Node 运行时上；`es.exe` 已随包附带；非 Windows 平台整体跳过。 |
-| 🧩 **内置环境助手** | 「Everything 环境」卡片显示在 **DSH 设置页**和**插件页中本扩展包 `everything-ui` 组件行的「配置」页**（在插件 → Everything 搜索 →「设置」标签页 →「包含的组件」里点 `everything-ui` 的「配置」进入）：状态检测、一键安装/下载（winget，缺失时只能打开官网下载页；未安装且本机有 winget 时还可复制 winget 安装命令）、一键启动，以及官网和下载页入口；仅可在运行 DSH 的本机上操作。 |
+| 🧩 **内置环境助手** | 「Everything 环境」卡片直接显示在 **插件 → Everything 搜索 →「设置」标签页**，也出现在 **DSH 设置页**和 `everything-ui` 组件行的「配置」页：状态检测、一键安装/下载（winget，缺失时只能打开官网下载页；未安装且本机有 winget 时还可复制 winget 安装命令）、一键启动，以及官网和下载页入口；仅可在运行 DSH 的本机上操作。 |
 
 ## 🧰 工具一览
 
@@ -74,7 +74,7 @@ flowchart LR
 - **仅 GitHub**：通过 `github:XueyuanPang-Google/dsh-everything-mcp` 或本地克隆安装。
 - **未上 npm**：`package.json` 为 `private: true`，`npm publish` 会被拒绝；`publishConfig.access = "public"` 只是为将来可能的 npm 发布预留的设置，当前没有任何 npm 包可安装。
 - 若将来要发布到 npm：需要先移除 `private`、把 `@local` 换成自有 scope（或改用未占用包名）、补全发布流程后再改 README。
-- 本仓库没有 `git tag` 或 GitHub Release；版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.3.0**）。
+- 版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.4.0**）；仓库从 `v1.3.0` 起提供 git tag 与 GitHub Release，但尚未发布到 npm。
 
 ### 运行前提
 
@@ -108,12 +108,13 @@ git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
 - 用 `github:XueyuanPang-Google/dsh-everything-mcp` 这种**未固定 commit** 的地址安装时，DSH 不会把它视为可更新的 Git 版本（只有注册表安装，或固定到完整 40 位 commit 的 Git spec，才会被插件页的更新流程/`update` 标记覆盖），因此**插件页不会出现版本更新或一键升级入口**。
 - **升级方式**：在 **插件** 页移除旧包，再重新添加一次仓库地址即可；`serverName` 仍是 `everything`，历史会话中的工具名保持不变。
 - 需要可复现安装时，可以在地址后固定完整 commit：`github:XueyuanPang-Google/dsh-everything-mcp#<40 位 commit SHA>`；本仓库未加入插件索引，所以日常升级仍建议按上一条移除后重装（或本地克隆后 `git pull` 再停用/启用）。
-- 当前版本为 1.3.0；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
+- 当前版本为 1.4.0；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
 
 ### 安装后的「Everything 环境」卡片在哪
 
-- **DSH 设置页**：设置侧栏的 **Everything 搜索**（`settings.section` 注册项）。
-- **插件页里的组件配置页**：**插件 → Everything 搜索 →「设置」标签页 →「包含的组件」→ `everything-ui` 行 →「配置」**。（卡片由 `settings.section` 注册，而该行使用同一模块 `@local/everything-mcp`，所以由这一行认领并渲染；它不会重复显示在扩展包的「设置」标签页正文里。）
+- **扩展包的「设置」标签页**：**插件 → Everything 搜索 →「设置」**，卡片直接显示在「包含的组件」列表上方（`plugins.bundle.settings` 注册项）。
+- **DSH 设置页**：设置侧栏的 **Everything 搜索**（`settings.section` 与 `settings.section.icon` 注册项）。
+- **`everything-ui` 组件行的「配置」页**：**插件 → Everything 搜索 →「设置」标签页 →「包含的组件」→ `everything-ui` 行 →「配置」**。卡片由 `settings.section` 注册，该行与注册卡片的模块同为 `@local/everything-mcp`，所以也由这一行渲染。
 
 卡片可以查看运行状态与版本、打开官网/官网下载页、通过 winget 一键安装或下载安装包（未安装且本机有 winget 时还可复制 winget 安装命令），并在 Everything 已安装但未运行时一键启动。安装前会要求确认，并可能弹出 Windows UAC 提示；安装包保存到系统「下载」文件夹下的 `Everything` 子目录（跟随 OneDrive 重定向，通常为 `%USERPROFILE%\Downloads\Everything`，以卡片显示的路径为准）。**安装与下载依赖 winget**，缺失时只能打开官网下载页；**安装、下载和启动只允许在运行 DSH 的本机执行**，通过远程/配对浏览器打开时只能看到脱敏后的状态。
 
@@ -181,8 +182,8 @@ C:\Users\me\Documents\2025\annual-report.pdf
 | 读取范围 | 默认只索引名称、路径、大小与时间等元数据，**不读取文件内容**；搜索文件内容请用 `grep` / `read`。 |
 | 空结果 | 只代表“当前索引里没有”，不代表文件不存在；未索引的卷或正在重建的索引都会造成漏检。 |
 | 桌面操作 | `show` / `cli` 会作用于本机 Everything；`-reindex`、`-exit` 等开关请先确认影响。 |
-| 危险开关 | 安装、卸载、服务、管理员/索引权限与 USN 日志类开关会被拒绝，`show.options` 同样受保护。 |
-| 环境卡片 | 安装/下载/启动通过 Host 路由 `POST /everything-mcp/actions`（DSH `auth: 'required'`、同源校验、16 KB 请求上限、仅回环 Host 可执行变更）；winget 使用固定参数且不经过 shell。详见 [SECURITY.md](SECURITY.md)。 |
+| 危险开关 | 安装、卸载、服务、管理员/索引权限、配置、文件列表、重命名/复制、会话恢复与 USN 日志类开关会被拒绝（含 `/` 前缀、省略内部连字符与大小写变体），`show.options` 同样受保护；查询词以 `-` 或 `/` 开头也会被拒绝。 |
+| 环境卡片 | 安装/下载/启动通过 Host 路由 `POST /everything-mcp/actions`（DSH `auth: 'required'`、同源校验、16 KB 请求上限；仅当 TCP 对端与 Host 均为回环且无代理转发头时允许变更）；winget 使用固定参数且不经过 shell。详见 [SECURITY.md](SECURITY.md)。 |
 | 平台 | 仅 Windows；非 Windows 上通过 `dsh.bundle.platforms` 与 `disabled` 表达式整体跳过，不产生启动失败噪音。 |
 
 ## 🛠️ 开发与测试
@@ -195,12 +196,13 @@ node --check client.js
 node --check server/mcp-server.mjs
 ```
 
-GitHub Actions 在 `windows-latest` 上使用 Node **22 与 24** 矩阵执行：`node --check`（index/client/server）、`npm test`、协议冒烟、版本一致性检查（`package.json` 与 `SERVER_VERSION`）、随包 `es.exe` 的 SHA-256 基线比较（`5101B3A6…8B342`，并与 `THIRD_PARTY_NOTICES.md` 记录核对），以及 `npm pack --dry-run` 必需文件断言。
+GitHub Actions 在 `windows-latest` 上使用 Node **22 与 24** 矩阵执行：`node --check`（index/client/server/lib）、`npm test`、协议冒烟、版本一致性检查（`package.json` 与 `SERVER_VERSION`）、随包 `es.exe` 的 SHA-256 基线比较（`5101B3A6…8B342`，并与 `THIRD_PARTY_NOTICES.md` 记录核对），以及 `npm pack --dry-run` 必需文件断言。
 
 ```text
 cordis.patch.yml       # DSH bundle patch（插入三行：mcp-everything / everything-ui / skill-filesystem-everything，Win32 平台守卫）
 index.js               # Host 半区：本地操作桥 POST /everything-mcp/actions（auth、同源、仅回环变更）
-client.js              # DSH Web UI：settings.section 单卡片（Everything 环境）
+client.js              # DSH Web UI：settings.section + 导航图标 + plugins.bundle.settings（Everything 环境卡片）
+lib/                   # Host 与 MCP 服务共享的路径定位、系统工具、进程树与文本清理逻辑
 server/mcp-server.mjs  # 自包含 stdio MCP 服务（零 npm 依赖）
 server/bin/es.exe      # 随包附带的 Everything 命令行接口 1.1.0.27（许可见 THIRD_PARTY_NOTICES.md）
 skills/everything/     # everything-search 技能与查询/命令行参考

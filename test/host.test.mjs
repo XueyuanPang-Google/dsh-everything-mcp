@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  BUNDLED_ES_PATH,
+  exeCandidates,
+  locateEverythingExe,
+  pathSearchDirs as sharedPathSearchDirs,
+  resolveEsPath,
+} from '../lib/everything-paths.mjs';
+import { systemTool, terminateProcessTree } from '../lib/system-tool.mjs';
+import { cleanOutput as sharedCleanOutput, firstLine } from '../lib/text.mjs';
 import {
   cleanOutput,
   expandEnvVariables,
@@ -13,6 +23,7 @@ import {
   installEverything,
   downloadEverything,
   isUnsupportedWingetFlagOutput,
+  isLocalRequest,
   locateExe,
   parseRegQueryValue,
   pathSearchDirs,
@@ -143,6 +154,7 @@ test('resolveDownloadDir honours OneDrive redirection and falls back to homedir 
 
   // Non-ASCII profile paths come back garbled from reg.exe's OEM output; read them via PowerShell UTF-8 instead.
   const psExe = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+  let psScript = '';
   const powershell = await resolveDownloadDir({
     platform: 'win32',
     env: { SystemRoot: 'C:\\Windows' },
@@ -151,12 +163,16 @@ test('resolveDownloadDir honours OneDrive redirection and falls back to homedir 
       if (program === REG_EXE) return runSuccess(`    ${GUID}    REG_EXPAND_SZ    C:\\Users\\\uFFFD\\Downloads\r\n`);
       assert.equal(program, psExe);
       assert.ok(args.includes('-NoProfile'));
+      psScript = args[args.indexOf('-Command') + 1];
       return runSuccess('C:\\Users\\张三\\OneDrive\\Downloads\r\n');
     },
     homedir: 'C:\\Users\\Alice',
     fresh: true,
   });
   assert.equal(powershell, 'C:\\Users\\张三\\OneDrive\\Downloads\\Everything');
+  assert.ok(psScript.includes("[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders')"), 'uses the valid CurrentUser registry API');
+  assert.ok(psScript.includes(".GetValue('{374DE290-123F-4565-9164-39C4925E467B}')"), 'reads the Downloads known-folder GUID');
+  assert.equal(psScript.includes('::GetValue('), false, 'no invalid two-argument static GetValue overload');
   resetHostCaches();
 });
 
@@ -295,6 +311,10 @@ test('installEverything reports ok only when winget succeeds and Everything is v
   assert.equal(evaluateDownloadResult({ outcome: { ok: true }, newFiles: [] }).ok, false);
   assert.equal(evaluateDownloadResult({ outcome: { ok: false }, newFiles: [{ name: 'x.exe' }] }).ok, false);
   assert.equal(evaluateDownloadResult({ outcome: { ok: true }, newFiles: [{ name: 'x.exe' }] }).ok, true);
+  const already = evaluateDownloadResult({ outcome: { ok: true }, newFiles: [], existingInstallers: [{ name: 'Everything-Setup.exe' }] });
+  assert.equal(already.ok, true);
+  assert.equal(already.alreadyDownloaded, true);
+  assert.match(already.message, /already in the download folder/);
 });
 
 test('downloadEverything requires fresh installer files and retries old winget flags', async () => {
@@ -327,6 +347,19 @@ test('downloadEverything requires fresh installer files and retries old winget f
     const failed = await downloadEverything({ platform: 'win32', status, run: async () => runFailure('network error', 1), downloadDir: dirEmpty });
     assert.equal(failed.ok, false);
     assert.equal(failed.code, 'winget-failed');
+
+    // Re-downloading the same version may leave an identical installer untouched; that is still success.
+    const dirRepeat = mkdtempSync(join(tmpdir(), 'everything-download-repeat-'));
+    try {
+      writeFileSync(join(dirRepeat, 'Everything-Setup.exe'), 'installer-bytes');
+      const repeat = await downloadEverything({ platform: 'win32', status, run: async () => runSuccess('Downloaded'), downloadDir: dirRepeat });
+      assert.equal(repeat.ok, true);
+      assert.equal(repeat.alreadyDownloaded, true);
+      assert.match(repeat.message, /already in the download folder/);
+      assert.deepEqual(repeat.files.map((file) => file.name), ['Everything-Setup.exe']);
+    } finally {
+      rmSync(dirRepeat, { recursive: true, force: true });
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(dirEmpty, { recursive: true, force: true });
@@ -335,4 +368,71 @@ test('downloadEverything requires fresh installer files and retries old winget f
 
 test('cleanOutput keeps its existing contract', () => {
   assert.equal(cleanOutput('\u001b[32mFound\u001b[0m\r\n\r\nInstalled  '), 'Found\nInstalled');
+});
+
+test('host re-exports the shared Everything path and output helpers', () => {
+  assert.equal(pathSearchDirs, sharedPathSearchDirs);
+  assert.equal(cleanOutput, sharedCleanOutput);
+  const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
+  assert.equal(BUNDLED_ES_PATH, join(repoRoot, 'server', 'bin', 'es.exe'));
+  assert.equal(resolveEsPath({ EVERYTHING_ES_PATH: '  D:\\tools\\es.exe  ' }), 'D:\\tools\\es.exe');
+  assert.equal(resolveEsPath({ EVERYTHING_ES_PATH: '   ' }), BUNDLED_ES_PATH);
+  assert.equal(resolveEsPath({}), BUNDLED_ES_PATH);
+});
+
+test('shared EXE candidates trim overrides and skip blank entries', () => {
+  assert.deepEqual(exeCandidates({}), [
+    'C:\\Program Files\\Everything\\Everything.exe',
+    'C:\\Program Files (x86)\\Everything\\Everything.exe',
+  ]);
+  assert.deepEqual(exeCandidates({ EVERYTHING_EXE_PATH: '  D:\\Portable\\Everything.exe  ' }), [
+    'D:\\Portable\\Everything.exe',
+    'C:\\Program Files\\Everything\\Everything.exe',
+    'C:\\Program Files (x86)\\Everything\\Everything.exe',
+  ]);
+  const dir = mkdtempSync(join(process.cwd(), '.tmp-host-shared-'));
+  try {
+    const exe = join(dir, 'Everything.exe');
+    writeFileSync(exe, '');
+    assert.equal(locateExe({ candidates: [], pathEnv: `"${dir}"` }), exe);
+    assert.equal(locateExe({ candidates: [exe] }), exe);
+    assert.equal(locateExe({ candidates: [''], pathEnv: '' }), null);
+    assert.equal(locateEverythingExe({ candidates: [], pathEnv: dir }), exe);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('shared system tools only resolve absolute SystemRoot paths', () => {
+  const where = 'C:\\Windows\\System32\\where.exe';
+  assert.equal(systemTool('where.exe', { SystemRoot: 'C:\\Windows' }, (candidate) => candidate === where), where);
+  assert.equal(systemTool('where.exe', { SystemRoot: '  C:\\Windows  ' }, (candidate) => candidate === where), where);
+  assert.equal(systemTool('where.exe', { SystemRoot: 'C:\\Windows' }, () => false), null);
+  assert.equal(systemTool('where.exe', { SystemRoot: 'relative\\Windows' }, () => true), null);
+  assert.equal(systemTool('where.exe', {}, () => true), null);
+  let killed = false;
+  terminateProcessTree(null);
+  terminateProcessTree({ pid: 0, kill() { killed = true; } });
+  assert.equal(killed, false);
+});
+
+test('shared firstLine trims and keeps only the first line', () => {
+  assert.equal(firstLine('\n  \r\nfirst\r\nsecond'), 'first');
+  assert.equal(firstLine('single  '), 'single');
+  assert.equal(firstLine('   '), null);
+  assert.equal(firstLine(undefined), null);
+  assert.equal(firstLine(null), null);
+});
+
+test('local-only guard requires loopback socket, loopback Host and no forwarding headers', () => {
+  const local = (headers, remoteAddress) => isLocalRequest({ headers, socket: { remoteAddress } });
+  assert.equal(local({ host: '127.0.0.1:51921' }, '127.0.0.1'), true);
+  assert.equal(local({ host: 'localhost:51921' }, '::1'), true);
+  assert.equal(local({ host: '127.0.0.1:51921' }, '::ffff:127.0.0.1'), true);
+  assert.equal(local({ host: '127.0.0.1:51921' }, '192.168.1.8'), false, 'forged loopback Host from a remote peer');
+  assert.equal(local({ host: 'example.com' }, '127.0.0.1'), false, 'loopback peer with non-loopback Host');
+  assert.equal(local({ host: '127.0.0.1:51921', 'x-forwarded-for': '203.0.113.9' }, '127.0.0.1'), false);
+  assert.equal(local({ host: '127.0.0.1:51921', forwarded: 'for=127.0.0.1' }, '127.0.0.1'), false);
+  assert.equal(local({ host: '127.0.0.1:51921', 'x-real-ip': '203.0.113.9' }, '127.0.0.1'), false);
+  assert.equal(isLocalRequest({ headers: { host: '127.0.0.1:51921' } }), true, 'in-process request without a socket');
 });

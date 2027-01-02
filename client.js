@@ -1,6 +1,7 @@
 window.__ModuleLoader__.load({
   id: '@local/everything-mcp',
   factory(require) {
+    const PACKAGE_NAME = '@local/everything-mcp';
     const React = require('react');
     const h = React.createElement;
     const { useCallback, useEffect, useRef, useState } = React;
@@ -94,7 +95,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Start Everything to enable searching.',
       missingTitle: 'Everything was not found',
       missingDesc: 'Install Everything or download it from the official download page.',
-      missingCustom: 'Installed in a custom folder? Set EVERYTHING_EXE_PATH, then check again.',
+      missingCustom: 'Installed in a custom folder? Set EVERYTHING_EXE_PATH, restart DSH, then check again.',
       unsupportedTitle: 'This system is not Windows',
       unsupportedDesc: 'The Everything plugin only supports Windows 10 / 11.',
       install: 'Install Everything',
@@ -159,7 +160,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Everything を起動すると検索できるようになります。',
       missingTitle: 'Everything が見つかりません',
       missingDesc: 'Everything をインストールするか、公式ダウンロードページから入手してください。',
-      missingCustom: 'カスタムフォルダーにインストールした場合は、環境変数 EVERYTHING_EXE_PATH を設定してから再確認してください。',
+      missingCustom: 'カスタムフォルダーにインストールした場合は、環境変数 EVERYTHING_EXE_PATH を設定して DSH を再起動してから再確認してください。',
       unsupportedTitle: 'このシステムは Windows ではありません',
       unsupportedDesc: 'Everything プラグインは Windows 10 / 11 のみをサポートします。',
       install: 'Everything をインストール',
@@ -224,7 +225,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Inicia Everything para activar la búsqueda.',
       missingTitle: 'No se encontró Everything',
       missingDesc: 'Instala Everything o descárgalo desde la página oficial de descargas.',
-      missingCustom: '¿Instalado en una carpeta personalizada? Define EVERYTHING_EXE_PATH y vuelve a comprobar.',
+      missingCustom: '¿Instalado en una carpeta personalizada? Define EVERYTHING_EXE_PATH, reinicia DSH y vuelve a comprobar.',
       unsupportedTitle: 'Este sistema no es Windows',
       unsupportedDesc: 'El complemento de Everything solo es compatible con Windows 10 / 11.',
       install: 'Instalar Everything',
@@ -289,7 +290,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Lancez Everything pour activer la recherche.',
       missingTitle: 'Everything est introuvable',
       missingDesc: 'Installez Everything ou téléchargez-le depuis la page officielle de téléchargement.',
-      missingCustom: 'Installé dans un dossier personnalisé ? Définissez EVERYTHING_EXE_PATH, puis vérifiez à nouveau.',
+      missingCustom: 'Installé dans un dossier personnalisé ? Définissez EVERYTHING_EXE_PATH, redémarrez DSH, puis vérifiez à nouveau.',
       unsupportedTitle: 'Ce système n’est pas Windows',
       unsupportedDesc: 'Le plugin Everything prend uniquement en charge Windows 10 / 11.',
       install: 'Installer Everything',
@@ -354,7 +355,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Starte Everything, um die Suche zu aktivieren.',
       missingTitle: 'Everything wurde nicht gefunden',
       missingDesc: 'Installiere Everything oder lade es von der offiziellen Downloadseite herunter.',
-      missingCustom: 'In einem eigenen Ordner installiert? Setze EVERYTHING_EXE_PATH und prüfe dann erneut.',
+      missingCustom: 'In einem eigenen Ordner installiert? Setze EVERYTHING_EXE_PATH, starte DSH neu und prüfe dann erneut.',
       unsupportedTitle: 'Dieses System ist nicht Windows',
       unsupportedDesc: 'Das Everything-Plugin unterstützt nur Windows 10 / 11.',
       install: 'Everything installieren',
@@ -419,7 +420,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Запустите Everything, чтобы включить поиск.',
       missingTitle: 'Everything не найден',
       missingDesc: 'Установите Everything или скачайте его с официальной страницы загрузки.',
-      missingCustom: 'Установлен в пользовательскую папку? Задайте EVERYTHING_EXE_PATH и проверьте снова.',
+      missingCustom: 'Установлен в пользовательскую папку? Задайте EVERYTHING_EXE_PATH, перезапустите DSH и проверьте снова.',
       unsupportedTitle: 'Эта система не Windows',
       unsupportedDesc: 'Плагин Everything поддерживает только Windows 10 / 11.',
       install: 'Установить Everything',
@@ -484,7 +485,7 @@ window.__ModuleLoader__.load({
       stoppedDesc: 'Inicie o Everything para ativar a pesquisa.',
       missingTitle: 'Everything não encontrado',
       missingDesc: 'Instale o Everything ou baixe-o na página oficial de download.',
-      missingCustom: 'Instalado em uma pasta personalizada? Defina EVERYTHING_EXE_PATH e verifique novamente.',
+      missingCustom: 'Instalado em uma pasta personalizada? Defina EVERYTHING_EXE_PATH, reinicie o DSH e verifique novamente.',
       unsupportedTitle: 'Este sistema não é Windows',
       unsupportedDesc: 'O plugin Everything só é compatível com Windows 10 / 11.',
       install: 'Instalar Everything',
@@ -623,18 +624,19 @@ window.__ModuleLoader__.load({
     }
 
     function Mark({ size = 28 }) {
+      const gradientId = useStableId('everything-ui-mark');
       return h('svg', {
         width: size, height: size, viewBox: '0 0 128 128', 'aria-hidden': 'true', focusable: 'false',
         style: { flex: '0 0 auto', borderRadius: Math.round(size * 0.23), display: 'block' }
       },
         h('defs', null,
-          h('linearGradient', { id: 'everythingUiMark', x1: '14', y1: '6', x2: '114', y2: '122', gradientUnits: 'userSpaceOnUse' },
+          h('linearGradient', { id: gradientId, x1: '14', y1: '6', x2: '114', y2: '122', gradientUnits: 'userSpaceOnUse' },
             h('stop', { offset: '0', stopColor: '#2563eb' }),
             h('stop', { offset: '0.48', stopColor: '#0ea5e9' }),
             h('stop', { offset: '1', stopColor: '#0d9488' })
           )
         ),
-        h('rect', { x: 2, y: 2, width: 124, height: 124, rx: 30, fill: 'url(#everythingUiMark)' }),
+        h('rect', { x: 2, y: 2, width: 124, height: 124, rx: 30, fill: 'url(#' + gradientId + ')' }),
         h('g', { fill: '#ffffff' },
           h('rect', { x: 24, y: 29, width: 43, height: 8, rx: 4 }),
           h('rect', { x: 24, y: 43, width: 33, height: 8, rx: 4, opacity: 0.9 }),
@@ -793,6 +795,7 @@ window.__ModuleLoader__.load({
       const abortRef = useRef(null);
       const actionLock = useRef(false);
       const loadingRef = useRef(true);
+      const statusErrorRef = useRef(null);
 
       const abortInFlight = () => {
         const controller = abortRef.current;
@@ -813,17 +816,26 @@ window.__ModuleLoader__.load({
         if (!silent) {
           loadingRef.current = true;
           setLoading(true);
+          statusErrorRef.current = null;
           setError(null);
         }
         try {
           const next = await callAction('status', controller ? { signal: controller.signal } : {});
           if (!alive.current || requestId !== requestSeq.current) return;
           setStatus(next);
-          if (silent) setError(null);
+          // A silent poll only clears an earlier status-check failure; it must not erase
+          // the error of a failed install/download/start action.
+          if (silent && statusErrorRef.current) {
+            statusErrorRef.current = null;
+            setError(null);
+          }
         } catch (caught) {
           if (!alive.current || requestId !== requestSeq.current) return;
           if (caught && (caught.name === 'AbortError' || caught.code === 'aborted')) return;
-          if (!silent) setError(caught);
+          if (!silent) {
+            statusErrorRef.current = caught;
+            setError(caught);
+          }
         } finally {
           if (alive.current && requestId === requestSeq.current) {
             abortRef.current = null;
@@ -857,6 +869,7 @@ window.__ModuleLoader__.load({
         setLoading(false);
         setPending(action);
         setResult(null);
+        statusErrorRef.current = null;
         setError(null);
         try {
           const answer = await callAction(action);
@@ -870,7 +883,10 @@ window.__ModuleLoader__.load({
             await refresh();
           }
         } catch (caught) {
-          if (alive.current) setError(caught);
+          if (alive.current) {
+            statusErrorRef.current = null;
+            setError(caught);
+          }
         } finally {
           actionLock.current = false;
           if (alive.current) setPending(null);
@@ -914,6 +930,7 @@ window.__ModuleLoader__.load({
       const confirmPanelId = baseId + '-confirm';
       const confirmTextId = baseId + '-confirm-text';
       const installBtnRef = useRef(null);
+      const confirmPanelRef = useRef(null);
       const confirmBtnRef = useRef(null);
       const statusTitleRef = useRef(null);
       const restoreFocusRef = useRef(false);
@@ -972,6 +989,13 @@ window.__ModuleLoader__.load({
         if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
         const onKeyDown = (event) => {
           if (!event || event.key !== 'Escape' || event.defaultPrevented) return;
+          // Only consume Escape while focus is still on the confirmation UI; a dialog
+          // opened on top of the card must receive Escape first.
+          const active = typeof document !== 'undefined' ? document.activeElement : null;
+          const panel = confirmPanelRef.current;
+          const withinPanel = Boolean(panel && active && ((typeof panel.contains === 'function' && panel.contains(active)) || panel === active));
+          const onTrigger = Boolean(installBtnRef.current && active === installBtnRef.current);
+          if (!withinPanel && !onTrigger) return;
           if (typeof event.preventDefault === 'function') event.preventDefault();
           if (typeof event.stopPropagation === 'function') event.stopPropagation();
           closeConfirm(true);
@@ -1182,6 +1206,7 @@ window.__ModuleLoader__.load({
           }, progressNode)
         ),
         h('div', {
+          ref: confirmPanelRef,
           id: confirmPanelId,
           role: 'region',
           'aria-labelledby': confirmTextId,
@@ -1193,7 +1218,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'everything-ui-actions' },
             h('button', {
               ref: confirmBtnRef, type: 'button', className: 'everything-ui-btn everything-ui-btn-primary', disabled: busy,
-              onClick: handleConfirmClick
+              'aria-describedby': confirmTextId, onClick: handleConfirmClick
             }, t('confirmInstall')),
             h('button', {
               type: 'button', className: 'everything-ui-btn', disabled: busy,
@@ -1231,17 +1256,38 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // DSH renders this slot inside the bundle detail page's Settings tab. The subject
+    // arrives for every bundle, so only claim our own and render nothing for the rest.
+    function BundleSettingsSection({ t, subject }) {
+      if (!subject || subject.kind !== 'bundle' || !subject.pkg || subject.pkg.name !== PACKAGE_NAME) return null;
+      return h(React.Fragment, null,
+        h('style', null, STYLE),
+        h(CardWithHook, { t })
+      );
+    }
+
+    // Navigation icon is addressed by the matching settings.section id.
+    function SettingsIcon({ size = 18 }) {
+      return h(Mark, { size: size || 18 });
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dict), 'everything-ui: locale');
-        // One settings.section registration serves both surfaces DSH 0.4.1 derives from it:
-        // the DSH Settings navigation entry and the Plugins page configuration page of the
-        // bundle's matching row (everything-ui, whose module name equals this package name).
+        // DSH Settings entry. DSH 0.4.1 also derives the bundle row configuration page
+        // (everything-ui, whose module name equals this package name) from this section.
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: 'everything-search', order: 35,
           label: () => ctx.locale.bind(NS)('settingsNav'), locale: NS
         }, SettingsPage));
+        ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon', id: 'everything-search', order: 35
+        }, SettingsIcon));
+        // Same card directly in the bundle detail page's Settings tab.
+        ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+          name: 'plugins.bundle.settings', id: 'everything-environment', order: 20, locale: NS
+        }, BundleSettingsSection));
       }
     };
   }

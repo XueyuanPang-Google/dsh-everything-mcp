@@ -1,6 +1,6 @@
 // Verify that the npm package includes every runtime and documentation asset.
 // Usage: node scripts/verify-pack.mjs
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
   'package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'README.en.md',
   'CHANGELOG.md', 'SECURITY.md', 'cordis.patch.yml', 'index.js', 'client.js', 'icon.svg',
+  'lib/everything-paths.mjs', 'lib/system-tool.mjs', 'lib/text.mjs',
   'locale/en.json', 'locale/zh.json', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/INSTALL.md',
   'docs/preview.svg', 'docs/preview.zh.svg', 'assets/hero.svg', 'server/mcp-server.mjs',
   'server/bin/es.exe', 'skills/everything/SKILL.md', 'skills/everything/references/everything-cli.md',
@@ -16,7 +17,8 @@ const required = [
 
 let raw;
 try {
-  raw = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+  // A fixed command string avoids DEP0190 while still letting Windows resolve npm.cmd.
+  raw = execSync('npm pack --dry-run --json', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 } catch (error) {
   console.error(error.stdout || '');
   console.error(error.stderr || error.message);

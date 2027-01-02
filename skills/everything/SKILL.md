@@ -1,6 +1,6 @@
 ---
 name: everything-search
-description: Find files and folders on this Windows machine through the Everything index — whole-disk filename lookups, result counts, and file lists — using the mcp__everything__ tools. Use it whenever a search must cover more than one project directory, or when the answer is "does this file exist anywhere".
+description: Find files and folders on this Windows machine through the Everything index — whole-disk filename lookups, result counts, and CSV/TSV exports — using the mcp__everything__ tools. Use it whenever a search must cover more than one project directory, or when the answer is "does this file exist anywhere".
 whenToUse: The user asks where a file is, whether a file exists, what files of a kind are on the machine, how many there are or how much space they take, or wants a list exported; or a task needs a whole-disk filename sweep that glob cannot cover. Skip it for reading file contents, non-Windows hosts, or paths outside indexed volumes.
 ---
 
@@ -21,7 +21,7 @@ Two consequences shape every call:
 | `mcp__everything__count` | How many matches, optionally their combined size — no listing cost. |
 | `mcp__everything__export` | Write matches to a CSV/TSV/TXT/EFU/M3U file for the user. |
 | `mcp__everything__show` | Put the search on screen in the Everything window, or drive its window and layout. |
-| `mcp__everything__cli` | Documented Everything.exe switches this server does not wrap: reindex, database, file lists, `-exit`. |
+| `mcp__everything__cli` | Documented Everything.exe switches this server does not wrap: reindex, database save, `-exit`, window and search options. Installation, service, admin, config, file-list creation, rename/copy and session-restore switches are refused. |
 | `mcp__everything__status` | Is Everything running and reachable, and which versions are in play. |
 
 ## Reading results
@@ -35,7 +35,7 @@ Filename
 C:\Users\me\Documents\report.pdf
 ```
 
-- `total` is the true match count; `returned` is capped by `max_results` (default 50). Page with `offset` when the header says more results are available.
+- `total` is the true match count; `returned` is capped by `max_results` (default 50) and by an 8000-character output budget that only drops whole rows. Page with the continuation `offset` printed in the header (`offset + returned`); if a row did not fit, reduce `columns` or `max_results`, or use `export`.
 - Ask for only the columns you need: `size`, `date_modified`, and friends cost nothing extra but make rows wider.
 - Prefer `count` over `search` when the number, not the list, is the answer.
 

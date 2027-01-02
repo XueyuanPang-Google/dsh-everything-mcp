@@ -2,7 +2,7 @@
 
 Everything 1.5 的 `Everything.exe -help` 全文。`mcp__everything__show` 的 `options`、
 `mcp__everything__cli` 的 `args` 都直接使用这里的开关，一个元素一个开关。
-命令行中短横 (`-`) 将被忽略。
+命令行中短横 (`-`) 将被忽略；开关也可以用 `/` 开头，内部短横可以省略。插件会先规范化（去掉开头 `-`/`/`、删除内部 `-`、转小写）再匹配黑名单。
 
 语法：`Everything.exe [文件名] [-选项]`
 
@@ -159,4 +159,4 @@ Everything 1.5 的 `Everything.exe -help` 全文。`mcp__everything__show` 的 `
 | `-verbose` / `-no-verbose` | 显示全部或简要调试信息。 |
 | `-wait` | 返回前等待 Everything 进程退出，与 `-exit` 组合使用。 |
 
-安装向导类开关（`-setup`、`-unsetup`、`-install-*`、`-uninstall-*`）以及服务、管理员/索引权限、USN 日志类开关（`-start-service`、`-stop-service`、`-enable-*-as-admin`、`-delete-usn-journal` 等）会改动 Everything 本身的安装或系统状态。插件在 `cli` 与 `show` 的 `options` 中都会拒绝这些开关；请在 Everything 界面或插件之外自行操作。
+安装向导类开关（`-setup`、`-unsetup`、`-install-*`、`-uninstall-*`）、服务与管理员/索引权限、USN 日志（`-start-service`、`-stop-service`、`-enable-*-as-admin`、`-delete-usn-journal` 等）、配置与调试（`-config`、`-add-config`、`-debug`、`-debug-log`）、文件列表创建（`-create-file-list*`）、重命名/移动/复制（`-rename*`、`-move-to*`、`-copy-to*`）以及会话恢复（`-restore-session*`、`-restore-previous-session`）会改动 Everything 本身的安装、配置、文件或系统状态。插件在 `cli` 与 `show` 的 `options` 中都会拒绝这些开关（包括 `/` 前缀和省略内部短横的写法）；请在 Everything 界面或插件之外自行操作。

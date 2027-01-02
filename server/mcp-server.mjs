@@ -11,25 +11,16 @@ import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+import { locateEverythingExe, pathSearchDirs, resolveEsPath } from '../lib/everything-paths.mjs';
+import { terminateProcessTree } from '../lib/system-tool.mjs';
+import { firstLine } from '../lib/text.mjs';
 
 const SERVER_NAME = 'everything';
-const SERVER_VERSION = '1.3.0';
+const SERVER_VERSION = '1.4.0';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-const BUNDLED_ES_PATH = path.join(HERE, 'bin', 'es.exe');
 function esPath() {
-  const configured = typeof process.env.EVERYTHING_ES_PATH === 'string' ? process.env.EVERYTHING_ES_PATH.trim() : '';
-  return configured || BUNDLED_ES_PATH;
-}
-
-function exeCandidates(env = process.env) {
-  return [
-    env.EVERYTHING_EXE_PATH,
-    'C:\\Program Files\\Everything\\Everything.exe',
-    'C:\\Program Files (x86)\\Everything\\Everything.exe',
-  ].map((candidate) => (typeof candidate === 'string' ? candidate.trim() : candidate)).filter(Boolean);
+  return resolveEsPath();
 }
 
 const ES_TIMEOUT_MS = 30000;
@@ -45,30 +36,6 @@ const MAX_OUTPUT_CHARS = 8000;
 
 /* ---------------------------------------------------------------- helpers */
 
-/** PATH entries to search: trim quotes, ignore empty and relative entries (they would resolve against the process cwd). */
-export function pathSearchDirs(pathEnv) {
-  const dirs = [];
-  for (const rawDir of String(pathEnv ?? '').split(path.delimiter)) {
-    const dir = rawDir.trim().replace(/^"(.*)"$/, '$1').trim();
-    if (dir === '' || !path.isAbsolute(dir)) continue;
-    dirs.push(dir);
-  }
-  return dirs;
-}
-
-function locateEverythingExe({ candidates, pathEnv, env = process.env } = {}) {
-  const list = candidates ?? exeCandidates(env);
-  for (const candidate of list) {
-    if (typeof candidate === 'string' && candidate !== '' && existsSync(candidate)) return candidate;
-  }
-  const rawPath = pathEnv ?? (env.PATH || env.Path || '');
-  for (const dir of pathSearchDirs(rawPath)) {
-    const candidate = path.join(dir, 'Everything.exe');
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
 /** Shown when Everything.exe cannot be found: the plugin does not bundle Everything itself. */
 function missingEverythingMessage() {
   return `Everything is not installed (or not found in standard locations or PATH), so its search index is unavailable. Download and install Everything from ${EVERYTHING_DOWNLOAD_URL}, start it once, then retry. If it is installed in a custom folder, set EVERYTHING_EXE_PATH to the full path of Everything.exe.`;
@@ -77,29 +44,6 @@ function missingEverythingMessage() {
 /** Shown when Everything is installed but es.exe reports that it is not running. */
 function notRunningEverythingMessage(exe) {
   return `Everything is installed at ${exe} but is not running, so its search index cannot be queried. Start it with mcp__everything__cli with args ["-startup"], or open Everything from the Start menu, then retry.`;
-}
-
-function systemTool(name, env = process.env) {
-  const root = typeof env.SystemRoot === 'string' ? env.SystemRoot.trim() : '';
-  if (root === '' || !path.win32.isAbsolute(root)) return null;
-  const candidate = path.win32.join(root, 'System32', name);
-  return existsSync(candidate) ? candidate : null;
-}
-
-/** Kill the direct child and its descendants (taskkill /T on Windows), then fall back to child.kill(). */
-function terminateProcessTree(child) {
-  if (!child || !child.pid) return;
-  if (process.platform === 'win32') {
-    const taskkill = systemTool('taskkill.exe');
-    if (taskkill) {
-      try {
-        const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-        killer.on('error', () => {});
-        killer.unref();
-      } catch { /* fall back to child.kill below */ }
-    }
-  }
-  try { child.kill(); } catch { /* already gone */ }
 }
 
 /** Bounded byte capture: `head` keeps the first bytes, `tail` keeps the last bytes. */
@@ -307,8 +251,8 @@ function buildFilterArgs(input) {
   }
   for (const field of ['path', 'parent']) {
     const value = input[field];
-    if (typeof value === 'string' && value.trim().startsWith('-')) {
-      throw new ToolError(`${field} must not start with '-' because es.exe would treat it as a command-line switch.`);
+    if (typeof value === 'string' && /^[-/]/.test(value.trim())) {
+      throw new ToolError(`${field} must not start with '-' or '/' because es.exe would treat it as a command-line switch.`);
     }
   }
   const args = [];
@@ -324,16 +268,26 @@ function buildFilterArgs(input) {
 }
 
 /** Everything switches that change the installation, services, configuration, file lists, sessions or journal state. */
-const BLOCKED_SWITCH = /^-(?:uninstall(?:-.+)?|install(?:-.+)?|setup|unsetup|update|app-data|no-app-data|admin|index-as-admin|svc|config|add-config|debug(?:-log)?|create-file-list(?:-.+)?|rename(?:-.+)?|move-to(?:-.+)?|copy-to(?:-.+)?|restore-session|restore-previous-session|create-usn-journal|delete-usn-journal|enable-(?:run-as-admin|index-as-admin|update-notification)|disable-(?:run-as-admin|index-as-admin|update-notification)|start-(?:client-)?service|stop-(?:client-)?service)$/;
+// Everything accepts switches with a leading '-' or '/', ignores internal '-' characters, and
+// matches them case-insensitively. Normalise before matching so /uninstall-service and
+// -uninstallservice cannot slip past the blocklist.
+const BLOCKED_SWITCH = /^(?:uninstall(?:.+)?|install(?:.+)?|setup|unsetup|update|appdata|noappdata|admin|indexasadmin|svc|config|addconfig|debug(?:log)?|createfilelist(?:.+)?|rename(?:.+)?|moveto(?:.+)?|copyto(?:.+)?|restoresession|restoreprevioussession|createusnjournal|deleteusnjournal|enable(?:runasadmin|indexasadmin|updatenotification)|disable(?:runasadmin|indexasadmin|updatenotification)|start(?:client)?service|stop(?:client)?service)$/;
+
+/** Return the normalised switch name, or null when the token is not an option. */
+function switchName(token) {
+  const trimmed = String(token ?? '').trim();
+  if (!trimmed.startsWith('-') && !trimmed.startsWith('/')) return null;
+  const name = trimmed.slice(1).split(/[\s=]/, 1)[0].toLowerCase();
+  return name === '' ? null : name;
+}
 
 /** Refuse installation-affecting switches in both cli args and show options. */
 function assertSafeCommandArgs(args) {
   for (const arg of args) {
     if (typeof arg !== 'string') continue;
-    const trimmed = arg.trim();
-    if (!trimmed.startsWith('-')) continue;
-    const name = trimmed.split(/[\s=]/, 1)[0].toLowerCase();
-    if (BLOCKED_SWITCH.test(name)) {
+    const name = switchName(arg);
+    if (name === null) continue;
+    if (BLOCKED_SWITCH.test(name.replace(/-/g, ''))) {
       throw new ToolError(`${name} changes the Everything installation, services or journal state (including configuration, admin, file-list, rename and session switches); run it yourself outside the plugin.`);
     }
   }
@@ -395,15 +349,15 @@ function tokenizeQuery(text) {
 function queryTail(query, regex) {
   const text = typeof query === 'string' ? query : '';
   if (regex === true) {
-    if (text.trimStart().startsWith('-')) {
-      throw new ToolError("query must not start with '-' because es.exe would treat it as a command-line switch; quote the term or use a regular expression such as '.*-name'.");
+    if (/^[-/]/.test(text.trimStart())) {
+      throw new ToolError("query must not start with '-' or '/' because es.exe could treat it as a command-line switch; quote the term or use a regular expression such as '.*-name'.");
     }
     return ['-r', text];
   }
   const tokens = tokenizeQuery(text);
   for (const token of tokens) {
-    if (token.trimStart().startsWith('-')) {
-      throw new ToolError(`The search term ${JSON.stringify(token)} starts with '-' and es.exe would treat it as a command-line switch; wrap it in double quotes or prefix it with a wildcard such as *-term.`);
+    if (/^[-/]/.test(token.trimStart())) {
+      throw new ToolError(`The search term ${JSON.stringify(token)} starts with '-' or '/' and es.exe would treat it as a command-line switch; wrap it in double quotes or prefix it with a wildcard such as *-term.`);
     }
   }
   return tokens;
@@ -479,10 +433,16 @@ function formatSearchOutput({ query, total, offset, header, rows, maxChars = MAX
       ...rowLines.slice(0, count),
     ];
     if (count < rowLines.length) {
-      lines.push(`# output truncated at ${maxChars} characters: showing ${count} of ${rowLines.length} fetched rows; narrow the query, lower max_results, or continue with offset=${offset + count}.`);
+      if (count === 0) {
+        lines.push(`# output budget (${maxChars} characters) cannot fit even one complete row; use fewer columns, lower max_results, or export the results to a file instead of retrying the same offset.`);
+      } else {
+        lines.push(`# output truncated at ${maxChars} characters: showing ${count} of ${rowLines.length} fetched rows; narrow the query, lower max_results, or continue with offset=${offset + count}.`);
+      }
     }
-    if (total !== null && offset + count < total) {
+    if (count > 0 && total !== null && offset + count < total) {
       lines.push(`# more results available: repeat with offset=${offset + count}`);
+    } else if (count === 0 && rowLines.length > 0 && total !== null && offset < total) {
+      lines.push('# more results exist, but the next row does not fit in the output budget; use fewer columns, lower max_results, or export the results.');
     }
     if (sourceTruncated) {
       lines.push('# es.exe output exceeded the capture limit; later rows were discarded. Narrow the query or lower max_results.');
@@ -494,6 +454,15 @@ function formatSearchOutput({ query, total, offset, header, rows, maxChars = MAX
     if (output.length <= maxChars || count === 0) return output;
   }
   return compose(0);
+}
+
+/** Format the reply when es.exe output was truncated before any complete row survived. */
+function formatTruncatedEmptySearchResult(query, total, offset) {
+  return [
+    `# Everything search: ${query}`,
+    `# total=${total === null ? 'unknown' : total} returned=0 offset=${offset}`,
+    '# es.exe output exceeded the capture limit before any complete row could be captured; this does not mean the query matched nothing. Narrow the query or lower max_results.',
+  ].join('\n');
 }
 
 /** Format the reply when a search returned no rows, distinguishing an out-of-range offset from no matches. */
@@ -541,10 +510,8 @@ async function toolSearch(input, context = {}) {
   }
 
   if (rows.length === 0) {
-    const empty = formatEmptySearchResult(query, total, offset);
-    return sourceTruncated
-      ? `${empty}\n# es.exe output exceeded the capture limit; narrow the query or lower max_results.`
-      : empty;
+    if (sourceTruncated) return formatTruncatedEmptySearchResult(query, total, offset);
+    return formatEmptySearchResult(query, total, offset);
   }
 
   return formatSearchOutput({ query, total, offset, header, rows, sourceTruncated });
@@ -611,8 +578,8 @@ const FOCUS = { search_edit: '-focus-search-edit', result_list: '-focus-result-l
 function buildShowArgs(input) {
   for (const field of ['query', 'path', 'filter', 'select']) {
     const value = input[field];
-    if (typeof value === 'string' && value.trim().startsWith('-')) {
-      throw new ToolError(`${field} must not start with '-' because Everything would treat it as a command-line switch.`);
+    if (typeof value === 'string' && /^[-/]/.test(value.trim())) {
+      throw new ToolError(`${field} must not start with '-' or '/' because Everything would treat it as a command-line switch.`);
     }
   }
   const args = [];
@@ -717,15 +684,15 @@ async function toolStatus(input, context = {}) {
 
   if (esExists) {
     const esVersion = await run(currentEsPath, ['-version'], { timeoutMs: 15000, signal: context.signal });
-    const versionText = esVersion.stdout.toString('utf8').trim();
-    lines.push(`es_version: ${versionText !== '' ? versionText.split(/\r?\n/)[0] : `unavailable (exit ${esVersion.code})`}`);
+    const versionLine = firstLine(esVersion.stdout.toString('utf8'));
+    lines.push(`es_version: ${versionLine ?? `unavailable (exit ${esVersion.code})`}`);
 
     const everythingVersion = await run(currentEsPath, ['-get-everything-version'], { timeoutMs: 15000, signal: context.signal });
-    const everythingText = everythingVersion.stdout.toString('utf8').trim();
-    if (everythingVersion.ok && everythingText !== '') {
+    const everythingLine = firstLine(everythingVersion.stdout.toString('utf8'));
+    if (everythingVersion.ok && everythingLine) {
       running = true;
       lines.push('everything_running: yes');
-      lines.push(`everything_version: ${everythingText.split(/\r?\n/)[0]}`);
+      lines.push(`everything_version: ${everythingLine}`);
     } else {
       running = false;
       lines.push('everything_running: no');
@@ -1007,6 +974,8 @@ export {
   MAX_CAPTURE_BYTES,
   formatSearchOutput,
   formatEmptySearchResult,
+  formatTruncatedEmptySearchResult,
+  pathSearchDirs,
   locateEverythingExe,
   missingEverythingMessage,
   notRunningEverythingMessage,

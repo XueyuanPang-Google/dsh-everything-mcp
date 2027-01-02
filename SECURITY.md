@@ -4,12 +4,12 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.3.x (current) | Yes — security fixes land on `main` and in the next release |
-| 1.2.x and earlier | No |
+| 1.4.x (current) | Yes — security fixes land on `main` and in the next release |
+| 1.3.x and earlier | No |
 
 The version is declared in `package.json` and mirrored in `CHANGELOG.md` and the MCP server's
-`SERVER_VERSION`. This repository currently has no git tags or GitHub Releases; install the
-latest commit of `main` for fixes.
+`SERVER_VERSION`. Tagged GitHub Releases exist from `v1.3.0` onward; install the latest release
+(or the latest commit of `main`) for fixes.
 
 ## Reporting a vulnerability
 
@@ -37,16 +37,23 @@ report as soon as practical and coordinate disclosure with you.
   Harness web server with `auth: 'required'`. Bodies must be JSON (`application/json`), are capped
   at 16 KB, and only the actions `status`, `install`, `download` and `start` exist. A present
   `Origin` must match `Host`, and `Sec-Fetch-Site: cross-site` is rejected.
-- **Local-only mutations.** `install`, `download` and `start` are refused unless the request's
-  `Host` is a loopback authority (`localhost`, `127.0.0.0/8`, `[::1]`). Non-local `status`
-  responses are redacted: executable paths, the download folder, winget path and error detail are
-  removed. Remote or paired browsers cannot trigger installs, downloads or starts.
+- **Local-only mutations.** `install`, `download` and `start` are refused unless the TCP peer
+  address is loopback, the `Host` header names a loopback authority (`localhost`, `127.0.0.0/8`,
+  `[::1]`) and no proxy forwarding header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`) is present.
+  A loopback `Host` alone is never trusted. Non-local `status` responses are redacted: executable
+  paths, the download folder, winget path and error detail are removed. Remote or paired browsers
+  cannot trigger installs, downloads or starts. A reverse proxy running on the same machine that
+  rewrites the peer and Host to loopback is indistinguishable from a local client; do not expose
+  DSH through such a proxy when local-only mutations must be enforced.
 - **Winget.** Install and download invoke `winget` with fixed arguments for
   `voidtools.Everything` from the official `winget` source, after an in-UI confirmation for
   installs. They do not use a shell and do not accept user-supplied command arguments.
 - **Tools with desktop side effects.** `mcp__everything__show` and `mcp__everything__cli` act on
-  the local desktop and Everything database. Installation, uninstall, service, admin and USN
-  journal switches are rejected for both; `show.options` is checked by the same filter.
+  the local desktop and Everything database. Installation, uninstall, service, admin, config,
+  file-list, rename/move/copy, session-restore and USN-journal switches are rejected for both,
+  whether written with `-`, `/`, omitted internal hyphens or mixed case; `show.options` is checked
+  by the same filter. Search, count and export queries also reject terms beginning with `-` or `/`
+  because `es.exe` would parse them as switches.
 - **Bundled binary.** `server/bin/es.exe` is voidtools' Everything Command Line Interface
   1.1.0.27, unmodified. Its provenance, license text and SHA-256
   (`5101B3A6D9542DE378E077F4B8C66C4E608D3BFF088092427749B65FBB18B342`) are recorded in

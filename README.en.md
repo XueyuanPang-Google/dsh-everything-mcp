@@ -37,7 +37,7 @@ Whole-disk lookup · paths and metadata · native Everything syntax · no direct
 | 🧠 **Built for agents** | Six focused MCP tools that keep Everything's full query syntax; results carry trustworthy counts, whole-row truncation and a resumable `offset`. |
 | 🛡️ **Trustworthy results with guardrails** | Distinguishes “no matches / empty index / offset past the end”; `show` and `cli` refuse install, uninstall, service, admin and USN-journal switches. |
 | 🪟 **Works out of the box** | Zero npm runtime dependencies; the MCP server runs on DSH's own Node runtime; `es.exe` is bundled; non-Windows platforms skip the bundle entirely. |
-| 🧩 **Built-in environment helper** | The “Everything environment” card appears in **DSH Settings** and on the **Configure page of this bundle's `everything-ui` component row** (Plugins → Everything search → Settings tab → Included components → `everything-ui` → Configure): status, one-click install/download through winget (falling back to the official download page when winget is missing; copying the winget install command is offered when Everything is missing and winget is available), one-click start, and links to the official site and download page. These actions work only on the machine running DSH. |
+| 🧩 **Built-in environment helper** | The “Everything environment” card appears directly on the **Plugins → Everything search → Settings tab**, as well as in **DSH Settings** and on the `everything-ui` component row's Configure page: status, one-click install/download through winget (falling back to the official download page when winget is missing; copying the winget install command is offered when Everything is missing and winget is available), one-click start, and links to the official site and download page. These actions work only on the machine running DSH. |
 
 ## 🧰 Tools
 
@@ -74,7 +74,7 @@ flowchart LR
 - **GitHub only**: install through `github:XueyuanPang-Google/dsh-everything-mcp` or a local clone.
 - **Not on npm**: `package.json` is `private: true`, so `npm publish` is refused; `publishConfig.access = "public"` is only a placeholder for a possible future npm release, and there is no npm package to install today.
 - To publish to npm in the future, remove `private`, replace the `@local` scope with your own (or an unclaimed name), set up the release process, and update this README.
-- This repository has no git tags or GitHub Releases; the version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.3.0**).
+- The version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.4.0**); git tags and GitHub Releases exist from `v1.3.0` onward, but no npm package has been published yet.
 
 ### Requirements
 
@@ -108,12 +108,13 @@ The profile links to that folder with `link:`, so do not delete or move it after
 - When installed through the **unpinned** address `github:XueyuanPang-Google/dsh-everything-mcp`, DSH does not treat it as an updatable Git version (only registry installs or Git specs pinned to a full 40-character commit are covered by the plugin page's update flow and `update` flag). **The plugin page therefore offers no version-update or one-click upgrade entry.**
 - **How to upgrade**: remove the old bundle in **Plugins**, then add the repository address again. `serverName` stays `everything`, so tool names in existing sessions stay the same.
 - For reproducible installs you can pin a full commit: `github:XueyuanPang-Google/dsh-everything-mcp#<40-character commit SHA>`. This repository is not listed in any plugin index, so day-to-day upgrades should still use remove-and-re-add (or `git pull` for a local clone, then disable/enable).
-- The current version is 1.3.0; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
+- The current version is 1.4.0; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
 
 ### Where the “Everything environment” card lives
 
-- **DSH Settings**: the **Everything search** entry in the Settings sidebar (a `settings.section` registration).
-- **The component row's Configure page in Plugins**: **Plugins → Everything search → Settings tab → Included components → `everything-ui` row → Configure**. The card is registered through `settings.section`; because that row uses the same module (`@local/everything-mcp`), the row claims and renders it; it is not shown a second time in the bundle's Settings tab body.
+- **The bundle's Settings tab**: **Plugins → Everything search → Settings**, where the card appears directly above the Included components list (a `plugins.bundle.settings` registration).
+- **DSH Settings**: the **Everything search** entry in the Settings sidebar (the `settings.section` and `settings.section.icon` registrations).
+- **The `everything-ui` component row's Configure page**: **Plugins → Everything search → Settings tab → Included components → `everything-ui` row → Configure**. The card is registered through `settings.section`; because that row uses the same module (`@local/everything-mcp`), the row also renders it.
 
 The card shows running status and versions, links to the official website and download page, installs or downloads Everything through winget (and can copy the winget install command when Everything is missing and winget is available), and starts Everything when it is installed but not running. Installing asks for confirmation and may raise a Windows UAC prompt; installers are saved to the `Everything` subfolder of the system Downloads folder (following OneDrive redirection — usually `%USERPROFILE%\Downloads\Everything`; the card shows the resolved path). **Install and download require winget** (otherwise only the official download page is offered), and **install, download and start are allowed only on the machine running DSH** — a remote or paired browser sees only the redacted status.
 
@@ -181,8 +182,8 @@ C:\Users\me\Documents\2025\annual-report.pdf
 | Read scope | By default only metadata such as names, paths, sizes and timestamps — **never file contents**; use `grep` / `read` to search contents. |
 | Empty results | “Not in the current index” does not prove a file does not exist; unindexed volumes or a rebuilding index can miss files. |
 | Desktop actions | `show` / `cli` affect the local Everything; confirm the impact of switches such as `-reindex` or `-exit` first. |
-| Dangerous switches | Install, uninstall, service, admin/index-privilege and USN-journal switches are refused; `show.options` is filtered the same way. |
-| Environment card | Install/download/start go through the Host route `POST /everything-mcp/actions` (DSH `auth: 'required'`, same-origin checks, 16 KB body cap, mutations only from loopback Hosts); winget is invoked with fixed arguments and no shell. See [SECURITY.md](SECURITY.md). |
+| Dangerous switches | Install, uninstall, service, admin/index-privilege, config, file-list, rename/copy, session-restore and USN-journal switches are refused (including `/` prefixes, omitted internal hyphens and case variants); `show.options` is filtered the same way, and query terms starting with `-` or `/` are rejected. |
+| Environment card | Install/download/start go through the Host route `POST /everything-mcp/actions` (DSH `auth: 'required'`, same-origin checks, 16 KB body cap; mutations require a loopback TCP peer and Host with no proxy forwarding header); winget is invoked with fixed arguments and no shell. See [SECURITY.md](SECURITY.md). |
 | Platform | Windows only; non-Windows hosts skip the bundle through `dsh.bundle.platforms` and `disabled` expressions without startup-failure noise. |
 
 ## 🛠️ Development and tests
@@ -195,12 +196,13 @@ node --check client.js
 node --check server/mcp-server.mjs
 ```
 
-GitHub Actions runs on `windows-latest` with a Node **22 and 24** matrix: `node --check` (index/client/server), `npm test`, the protocol smoke test, a version-consistency check (`package.json` vs `SERVER_VERSION`), a SHA-256 baseline check for the bundled `es.exe` (`5101B3A6…8B342`, also checked against `THIRD_PARTY_NOTICES.md`), and `npm pack --dry-run` required-file assertions.
+GitHub Actions runs on `windows-latest` with a Node **22 and 24** matrix: `node --check` (index/client/server/lib), `npm test`, the protocol smoke test, a version-consistency check (`package.json` vs `SERVER_VERSION`), a SHA-256 baseline check for the bundled `es.exe` (`5101B3A6…8B342`, also checked against `THIRD_PARTY_NOTICES.md`), and `npm pack --dry-run` required-file assertions.
 
 ```text
 cordis.patch.yml       # DSH bundle patch (three rows: mcp-everything / everything-ui / skill-filesystem-everything; Win32 guard)
 index.js               # Host half: local action bridge POST /everything-mcp/actions (auth, same-origin, loopback-only mutations)
-client.js              # DSH Web UI: single settings.section card (Everything environment)
+client.js              # DSH Web UI: settings.section + nav icon + plugins.bundle.settings (Everything environment card)
+lib/                   # shared Host/MCP helpers: path discovery, system tools, process tree, text cleanup
 server/mcp-server.mjs  # self-contained stdio MCP server (zero npm dependencies)
 server/bin/es.exe      # bundled Everything command-line interface 1.1.0.27 (license: THIRD_PARTY_NOTICES.md)
 skills/everything/     # the everything-search skill with query and CLI references

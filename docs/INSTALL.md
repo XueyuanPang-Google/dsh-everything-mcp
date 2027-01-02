@@ -1,6 +1,6 @@
 # Everything search — install on another PC
 
-`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.3.0**). It adds six
+`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.4.0**). It adds six
 `mcp__everything__*` tools (`search`, `count`, `export`, `show`, `cli`, `status`) and the
 `everything-search` skill, all backed by the Everything index on the local machine.
 
@@ -90,13 +90,15 @@ For a repository-address install, `es_path` resolves under the profile's
 
 ### The “Everything environment” card
 
-The card is registered as a `settings.section` and appears in two places:
+The card appears in three places (same component, never twice on one page):
 
-1. **DSH Settings** — the **Everything search** entry in the Settings sidebar.
-2. **The `everything-ui` component row's Configure page** — open **Plugins → Everything search →
+1. **The bundle's Settings tab** — open **Plugins → Everything search → Settings**; the card is
+   rendered directly above the Included components list through `plugins.bundle.settings`.
+2. **DSH Settings** — the **Everything search** entry in the Settings sidebar, registered through
+   `settings.section` with its own `settings.section.icon`.
+3. **The `everything-ui` component row's Configure page** — open **Plugins → Everything search →
    Settings tab → Included components → `everything-ui` → Configure**. Because that row uses the
-   same module (`@local/everything-mcp`), it claims and renders the section; the bundle's Settings
-   tab body does not render it a second time.
+   same module (`@local/everything-mcp`), it also renders the section.
 
 The card shows live status and versions, links to the official website and download page, offers
 one-click install or download through winget (plus a button to copy the winget install command when
@@ -153,11 +155,12 @@ and are not part of the `npm pack` output):
 
 | Path | Purpose |
 |---|---|
-| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.3.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
+| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.4.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
 | `cordis.patch.yml` | Loader rows: `mcp-everything` (MCP client), `everything-ui` (Host + Client UI bundle row) and `skill-filesystem-everything` (skill directory provider); Win32-only guard |
 | `index.js` | Host action bridge: `POST /everything-mcp/actions` for status, winget install/download and start, with auth, same-origin and loopback-only mutation checks |
-| `client.js` | DSH Web UI: the single `settings.section` “Everything environment” card |
-| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.3.0 |
+| `client.js` | DSH Web UI: the “Everything environment” card via `plugins.bundle.settings`, `settings.section` and its `settings.section.icon` |
+| `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery, safe system-tool lookup, process-tree termination and text cleanup |
+| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.4.0 |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled unmodified |
 | `skills/everything/` | The `everything-search` skill and its query-syntax / command-line references |
 | `locale/en.json`, `locale/zh.json` | Plugin title, description and detail-document path |
@@ -191,7 +194,7 @@ and are not part of the `npm pack` output):
 
 # Everything 搜索 — 在另一台电脑上安装
 
-`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.3.0**），提供六个
+`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.4.0**），提供六个
 `mcp__everything__*` 工具（`search`、`count`、`export`、`show`、`cli`、`status`）以及
 `everything-search` 技能，全部基于本机的 Everything 索引。
 
@@ -270,12 +273,14 @@ everything_installed: yes
 
 ### 「Everything 环境」卡片的位置
 
-卡片以 `settings.section` 注册，出现在两处：
+卡片出现在三处（同一组件，不会在同一页面重复渲染）：
 
-1. **DSH 设置页** — 设置侧栏的 **Everything 搜索**。
-2. **插件页中 `everything-ui` 组件行的「配置」页** — 打开 **插件 → Everything 搜索 →「设置」标签页 →
-   「包含的组件」→ `everything-ui` →「配置」**。该行与注册卡片的模块同为 `@local/everything-mcp`，因此由这一行
-   认领并渲染；扩展包的「设置」标签页正文不会重复渲染它。
+1. **扩展包的「设置」标签页** — 打开 **插件 → Everything 搜索 →「设置」**，卡片通过
+   `plugins.bundle.settings` 直接显示在「包含的组件」列表上方。
+2. **DSH 设置页** — 设置侧栏的 **Everything 搜索**，通过 `settings.section` 注册，并带有自己的
+   `settings.section.icon` 导航图标。
+3. **`everything-ui` 组件行的「配置」页** — 打开 **插件 → Everything 搜索 →「设置」标签页 →
+   「包含的组件」→ `everything-ui` →「配置」**。该行与注册卡片的模块同为 `@local/everything-mcp`，因此也由这一行渲染。
 
 卡片显示实时状态与版本、官网和官网下载页链接、通过 winget 的一键安装或下载（未安装且本机有 winget 时还可复制
 winget 安装命令），以及 Everything 已安装但未运行时的启动按钮。安装前会请求确认，并可能弹出 UAC 提示；安装包保存到
@@ -323,11 +328,12 @@ winget 安装命令），以及 Everything 已安装但未运行时的启动按�
 
 | 路径 | 作用 |
 |---|---|
-| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.3.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
+| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.4.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
 | `cordis.patch.yml` | Loader 行：`mcp-everything`（MCP 客户端）、`everything-ui`（Host + Client UI 行）与 `skill-filesystem-everything`（技能目录提供者）；Win32 平台守卫 |
 | `index.js` | Host 操作桥：`POST /everything-mcp/actions`，提供状态、winget 安装/下载与启动，带鉴权、同源校验与仅回环可变更限制 |
-| `client.js` | DSH Web UI：单个 `settings.section`「Everything 环境」卡片 |
-| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.3.0 |
+| `client.js` | DSH Web UI：通过 `plugins.bundle.settings`、`settings.section` 与 `settings.section.icon` 提供「Everything 环境」卡片 |
+| `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位、安全系统工具查找、进程树终止与文本清理 |
+| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.4.0 |
 | `server/bin/es.exe` | 随包原样附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其查询语法/命令行参考 |
 | `locale/en.json`、`locale/zh.json` | 插件标题、描述与详情文档路径 |
