@@ -74,7 +74,7 @@ flowchart LR
 - **GitHub only**: install through `github:XueyuanPang-Google/dsh-everything-mcp` or a local clone.
 - **Not on npm**: `package.json` is `private: true`, so `npm publish` is refused; `publishConfig.access = "public"` is only a placeholder for a possible future npm release, and there is no npm package to install today.
 - To publish to npm in the future, remove `private`, replace the `@local` scope with your own (or an unclaimed name), set up the release process, and update this README.
-- The version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.6.0**); git tags and GitHub Releases exist from `v1.3.0` onward, but no npm package has been published yet.
+- The version lives in `package.json`, `CHANGELOG.md` and the MCP server's `SERVER_VERSION` (currently **1.6.1**); git tags and GitHub Releases exist from `v1.3.0` onward, but no npm package has been published yet.
 
 ### Requirements
 
@@ -108,7 +108,7 @@ The profile links to that folder with `link:`, so do not delete or move it after
 - When installed through the **unpinned** address `github:XueyuanPang-Google/dsh-everything-mcp`, DSH does not treat it as an updatable Git version (only registry installs or Git specs pinned to a full 40-character commit are covered by the plugin page's update flow and `update` flag). **The plugin page therefore offers no version-update or one-click upgrade entry.**
 - **How to upgrade**: remove the old bundle in **Plugins**, then add the repository address again. `serverName` stays `everything`, so tool names in existing sessions stay the same.
 - For reproducible installs you can pin a full commit: `github:XueyuanPang-Google/dsh-everything-mcp#<40-character commit SHA>`. This repository is not listed in any plugin index, so day-to-day upgrades should still use remove-and-re-add (or `git pull` for a local clone, then disable/enable).
-- The current version is 1.6.0; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
+- The current version is 1.6.1; see [CHANGELOG.md](CHANGELOG.md). Keep any tool-call records in old sessions you still need (tool names do not change).
 
 ### Updating Everything and es.exe
 
@@ -239,6 +239,7 @@ SECURITY.md            # vulnerability reporting and security model
 | `everything_installed: no` | Install Everything from <https://www.voidtools.com/downloads/>, start it once, then retry; set `EVERYTHING_EXE_PATH` for a custom folder. |
 | `everything_running: no` | Start it with `mcp__everything__cli` and `args: ["-startup"]`, or open Everything from the Start menu. |
 | Tools missing after install | Make sure the bundle is enabled and open a new session. |
+| The card says the Host plugin is still an older version (`host-outdated` / `invalid-action`) | The browser client is newer than the Host code. Disable and re-enable **Everything search** in **Plugins** (or restart DSH), refresh the page and try again; reinstalling is not required. |
 | No “Update” / upgrade button on the plugin page | Unpinned GitHub installs are not eligible for the plugin page's update flow; remove the old bundle and add the repository address again, or `git pull` a local clone and disable/enable it. |
 | No install/download button in the environment card | winget is missing on this machine, or you are viewing from a remote/paired browser; use the official download page, or open DSH locally on the machine running it. |
 | Removable disks or network locations not found | Add the volume or folder to Everything's index options. |

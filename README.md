@@ -74,7 +74,7 @@ flowchart LR
 - **仅 GitHub**：通过 `github:XueyuanPang-Google/dsh-everything-mcp` 或本地克隆安装。
 - **未上 npm**：`package.json` 为 `private: true`，`npm publish` 会被拒绝；`publishConfig.access = "public"` 只是为将来可能的 npm 发布预留的设置，当前没有任何 npm 包可安装。
 - 若将来要发布到 npm：需要先移除 `private`、把 `@local` 换成自有 scope（或改用未占用包名）、补全发布流程后再改 README。
-- 版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.6.0**）；仓库从 `v1.3.0` 起提供 git tag 与 GitHub Release，但尚未发布到 npm。
+- 版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.6.1**）；仓库从 `v1.3.0` 起提供 git tag 与 GitHub Release，但尚未发布到 npm。
 
 ### 运行前提
 
@@ -108,7 +108,7 @@ git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
 - 用 `github:XueyuanPang-Google/dsh-everything-mcp` 这种**未固定 commit** 的地址安装时，DSH 不会把它视为可更新的 Git 版本（只有注册表安装，或固定到完整 40 位 commit 的 Git spec，才会被插件页的更新流程/`update` 标记覆盖），因此**插件页不会出现版本更新或一键升级入口**。
 - **升级方式**：在 **插件** 页移除旧包，再重新添加一次仓库地址即可；`serverName` 仍是 `everything`，历史会话中的工具名保持不变。
 - 需要可复现安装时，可以在地址后固定完整 commit：`github:XueyuanPang-Google/dsh-everything-mcp#<40 位 commit SHA>`；本仓库未加入插件索引，所以日常升级仍建议按上一条移除后重装（或本地克隆后 `git pull` 再停用/启用）。
-- 当前版本为 1.6.0；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
+- 当前版本为 1.6.1；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
 
 ### 更新 Everything 与 es.exe
 
@@ -240,6 +240,7 @@ SECURITY.md            # 漏洞报告与安全模型
 | `everything_running: no` | 用 `mcp__everything__cli` 的 `args: ["-startup"]` 启动，或从开始菜单打开 Everything。 |
 | 安装后看不到工具 | 确认插件已启用，并新开一个会话。 |
 | 插件页没有“更新/升级”按钮 | 未固定 commit 的 GitHub 安装不参与插件页更新流程；移除旧包后重新添加仓库地址，或本地克隆后 `git pull` 并停用/启用。 |
+| 卡片提示“宿主插件仍是旧版本”（`host-outdated` / `invalid-action`） | 浏览器里的客户端已更新，但 Host 仍运行旧代码。到 **插件** 页把 **Everything 搜索** 停用再启用（或重启 DSH），刷新页面后重试；不需要重装插件。 |
 | 环境卡片里没有安装/下载按钮 | 本机没有 winget，或你是从远程/配对浏览器访问；前者请用官网下载页，后者请在运行 DSH 的本机打开。 |
 | U 盘、移动硬盘或网络位置搜不到 | 在 Everything 的选项中把对应卷/文件夹加入索引。 |
 | `es.exe failed with IPC error` | Everything 未运行；启动后重试。 |

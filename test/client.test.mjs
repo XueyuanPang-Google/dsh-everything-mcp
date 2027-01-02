@@ -1075,3 +1075,25 @@ test('update check failures are localized with folded technical details', async 
     restoreGlobals();
   }
 });
+
+test('an outdated Host returning invalid-action explains how to reload the plugin', async () => {
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe' };
+  const rt = createRuntime((call) => {
+    if (call.action === 'status') return Promise.resolve(jsonResponse(runningStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    const updates = allNodes(rt.rootTree, (node) => String(node.props.className || '').includes('everything-ui-updates'))[0];
+    assert.ok(updates);
+    assert.match(textOf(updates), /Host plugin is still an older version/);
+    assert.match(textOf(updates), /Disable and re-enable Everything search in Plugins/);
+    assert.match(textOf(updates), /code: host-outdated/);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});

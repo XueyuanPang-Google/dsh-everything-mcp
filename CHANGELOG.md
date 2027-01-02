@@ -6,6 +6,17 @@ This project follows [Semantic Versioning](https://semver.org/). Versions are re
 published from `v1.3.0` onward; npm packages are not published yet, and `private: true` keeps the
 package off npm.
 
+## [1.6.1] — 2027-01-03
+
+### Fixed
+
+- When the browser client is newer than the Host plugin (for example after a local update without
+  reloading the bundle), `updates` / `update-*` returning HTTP 400 `invalid-action` is now shown as
+  a dedicated `host-outdated` message explaining how to reload: disable and re-enable **Everything
+  search** in **Plugins**, or restart DSH. The technical details still record the original HTTP
+  response, and README/INSTALL troubleshooting documents the same steps.
+- This avoids the misleading generic “unknown action” error while the stale Host is being reloaded.
+
 ## [1.6.0] — 2027-01-03
 
 ### Added
@@ -212,6 +223,7 @@ package off npm.
 - `1.0.0` and `1.1.0` were internal development iterations and were never released under
   separate versions; the first versioned commit in this repository is `1.2.0`.
 
+[1.6.1]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.6.1
 [1.6.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.6.0
 [1.5.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.5.0
 [1.4.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.4.0

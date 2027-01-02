@@ -578,7 +578,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'es.exe 更新失败，已保留原版本。请展开技术详情查看原因。',
         errUpdateEverything: 'Everything 更新失败。请展开技术详情查看原因，或使用官网下载页手动更新。',
         errEnvOverride: '当前使用 EVERYTHING_ES_PATH 指定的 es.exe，托管更新不会影响它。',
-        errUnsupportedArch: '当前系统架构暂不支持自动更新。'
+        errUnsupportedArch: '当前系统架构暂不支持自动更新。',
+        errHostOutdated: '宿主插件仍是旧版本，尚未加载更新功能。请在「插件」中停用再启用「Everything 搜索」，或重启 DSH 后重试。'
       },
       en: {
         updatesTitle: 'Updates',
@@ -620,7 +621,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'Could not update es.exe; the previous version was kept. Open the technical details for the cause.',
         errUpdateEverything: 'Could not update Everything. Open the technical details for the cause, or use the official download page.',
         errEnvOverride: 'es.exe is set by EVERYTHING_ES_PATH, so the managed update would not affect it.',
-        errUnsupportedArch: 'Automatic updates are not available for this CPU architecture.'
+        errUnsupportedArch: 'Automatic updates are not available for this CPU architecture.',
+        errHostOutdated: 'The Host plugin is still an older version and has not loaded the update actions. Disable and re-enable Everything search in Plugins, or restart DSH, then try again.'
       },
       ja: {
         updatesTitle: 'アップデート',
@@ -662,7 +664,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'es.exe を更新できませんでした。元のバージョンを保持しています。詳細を開いて原因を確認してください。',
         errUpdateEverything: 'Everything を更新できませんでした。詳細を開いて原因を確認するか、公式ダウンロードページを使用してください。',
         errEnvOverride: 'EVERYTHING_ES_PATH で指定された es.exe を使用しているため、管理コピーの更新は反映されません。',
-        errUnsupportedArch: 'この CPU アーキテクチャでは自動更新を利用できません。'
+        errUnsupportedArch: 'この CPU アーキテクチャでは自動更新を利用できません。',
+        errHostOutdated: 'Host プラグインが古いバージョンのままで、更新機能が読み込まれていません。プラグインで Everything 検索を無効化してから再度有効化するか、DSH を再起動してから再試行してください。'
       },
       es: {
         updatesTitle: 'Actualizaciones',
@@ -704,7 +707,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'No se pudo actualizar es.exe; se conservó la versión anterior. Abre los detalles técnicos para ver la causa.',
         errUpdateEverything: 'No se pudo actualizar Everything. Abre los detalles técnicos o usa la página oficial de descargas.',
         errEnvOverride: 'es.exe está definido por EVERYTHING_ES_PATH, así que la actualización gestionada no lo afectaría.',
-        errUnsupportedArch: 'Las actualizaciones automáticas no están disponibles para esta arquitectura de CPU.'
+        errUnsupportedArch: 'Las actualizaciones automáticas no están disponibles para esta arquitectura de CPU.',
+        errHostOutdated: 'El plugin Host sigue siendo una versión anterior y no ha cargado las acciones de actualización. Desactiva y vuelve a activar Everything search en Plugins, o reinicia DSH, y vuelve a intentarlo.'
       },
       fr: {
         updatesTitle: 'Mises à jour',
@@ -746,7 +750,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'Impossible de mettre à jour es.exe ; la version précédente a été conservée. Ouvrez les détails techniques pour voir la cause.',
         errUpdateEverything: 'Impossible de mettre à jour Everything. Ouvrez les détails techniques ou utilisez la page de téléchargement officielle.',
         errEnvOverride: 'es.exe est défini par EVERYTHING_ES_PATH ; la mise à jour gérée ne l’affecterait pas.',
-        errUnsupportedArch: 'Les mises à jour automatiques ne sont pas disponibles pour cette architecture de processeur.'
+        errUnsupportedArch: 'Les mises à jour automatiques ne sont pas disponibles pour cette architecture de processeur.',
+        errHostOutdated: 'Le plugin Host est encore une ancienne version et n’a pas chargé les actions de mise à jour. Désactivez puis réactivez Everything search dans Plugins, ou redémarrez DSH, puis réessayez.'
       },
       de: {
         updatesTitle: 'Aktualisierungen',
@@ -788,7 +793,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'es.exe konnte nicht aktualisiert werden; die vorherige Version bleibt erhalten. Öffne die technischen Details für die Ursache.',
         errUpdateEverything: 'Everything konnte nicht aktualisiert werden. Öffne die technischen Details oder verwende die offizielle Downloadseite.',
         errEnvOverride: 'es.exe wird durch EVERYTHING_ES_PATH festgelegt; das verwaltete Update würde nicht wirken.',
-        errUnsupportedArch: 'Automatische Updates sind für diese CPU-Architektur nicht verfügbar.'
+        errUnsupportedArch: 'Automatische Updates sind für diese CPU-Architektur nicht verfügbar.',
+        errHostOutdated: 'Das Host-Plugin ist noch eine ältere Version und hat die Update-Aktionen nicht geladen. Deaktiviere und aktiviere Everything search in Plugins erneut oder starte DSH neu und versuche es dann noch einmal.'
       },
       ru: {
         updatesTitle: 'Обновления',
@@ -830,7 +836,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'Не удалось обновить es.exe; предыдущая версия сохранена. Откройте технические подробности, чтобы узнать причину.',
         errUpdateEverything: 'Не удалось обновить Everything. Откройте технические подробности или используйте официальную страницу загрузки.',
         errEnvOverride: 'es.exe задан через EVERYTHING_ES_PATH, поэтому управляемое обновление на него не повлияет.',
-        errUnsupportedArch: 'Автоматические обновления недоступны для этой архитектуры процессора.'
+        errUnsupportedArch: 'Автоматические обновления недоступны для этой архитектуры процессора.',
+        errHostOutdated: 'Хост-плагин всё ещё старой версии и не загрузил действия обновления. Отключите и снова включите Everything search в разделе «Плагины» или перезапустите DSH и повторите попытку.'
       },
       pt: {
         updatesTitle: 'Atualizações',
@@ -872,7 +879,8 @@ window.__ModuleLoader__.load({
         errUpdateEs: 'Não foi possível atualizar o es.exe; a versão anterior foi mantida. Abra os detalhes técnicos para ver a causa.',
         errUpdateEverything: 'Não foi possível atualizar o Everything. Abra os detalhes técnicos ou use a página oficial de downloads.',
         errEnvOverride: 'O es.exe é definido por EVERYTHING_ES_PATH; a atualização gerenciada não o afetaria.',
-        errUnsupportedArch: 'Atualizações automáticas não estão disponíveis para esta arquitetura de CPU.'
+        errUnsupportedArch: 'Atualizações automáticas não estão disponíveis para esta arquitetura de CPU.',
+        errHostOutdated: 'O plugin Host ainda é uma versão antiga e não carregou as ações de atualização. Desative e reative o Everything search em Plugins, ou reinicie o DSH, e tente novamente.'
       }
     };
     for (const [locale, entries] of Object.entries(UPDATE_STRINGS)) Object.assign(dict[locale], entries);
@@ -969,6 +977,7 @@ window.__ModuleLoader__.load({
       'update-es-failed': 'errUpdateEs',
       'update-everything-failed': 'errUpdateEverything',
       'unsupported-arch': 'errUnsupportedArch',
+      'host-outdated': 'errHostOutdated',
       'invalid-channel': 'errInvalidAction'
     };
 
@@ -1011,6 +1020,14 @@ window.__ModuleLoader__.load({
       const error = new Error('Request aborted');
       error.name = 'AbortError';
       error.code = 'aborted';
+      return error;
+    }
+
+    function outdatedHostError(cause) {
+      const error = new Error(cause && cause.message ? cause.message : 'Unknown action.');
+      error.code = 'host-outdated';
+      error.detail = cause && cause.detail ? cause.detail : (cause && cause.message ? cause.message : 'Unknown action.');
+      error.status = cause && cause.status;
       return error;
     }
 
@@ -1248,7 +1265,7 @@ window.__ModuleLoader__.load({
         } catch (caught) {
           if (!alive.current || requestId !== updateSeq.current) return;
           if (caught && (caught.name === 'AbortError' || caught.code === 'aborted')) return;
-          setUpdateError(caught);
+          setUpdateError(caught && caught.code === 'invalid-action' ? outdatedHostError(caught) : caught);
         } finally {
           if (alive.current && requestId === updateSeq.current) setUpdateLoading(false);
         }
@@ -1292,7 +1309,8 @@ window.__ModuleLoader__.load({
         } catch (caught) {
           if (alive.current) {
             statusErrorRef.current = null;
-            setError(caught);
+            const updateAction = action === 'update-es' || action === 'reset-es' || action === 'update-everything';
+            setError(updateAction && caught && caught.code === 'invalid-action' ? outdatedHostError(caught) : caught);
           }
         } finally {
           actionLock.current = false;

@@ -1,6 +1,6 @@
 # Everything search — install on another PC
 
-`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.6.0**). It adds six
+`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.6.1**). It adds six
 `mcp__everything__*` tools (`search`, `count`, `export`, `show`, `cli`, `status`) and the
 `everything-search` skill, all backed by the Everything index on the local machine.
 
@@ -169,6 +169,9 @@ environment variable, or in the script or shell that launches DSH), then restart
 
 - **Tools missing after install:** the bundle is installed but disabled, or the session is old. Enable
   it in **Plugins** and open a new session.
+- **The card says the Host plugin is still an older version (`host-outdated` / `invalid-action`):**
+  the browser client is newer than the Host code. Disable and re-enable **Everything search** in
+  **Plugins** (or restart DSH), refresh the page and try again; reinstalling is not required.
 - **Everything is not installed:** the plugin ships `es.exe` but not Everything itself.
   `mcp__everything__status` reports `everything_installed: no` and an `install_hint`. Download and
   install Everything from <https://www.voidtools.com/downloads/>, start it once, then retry. If it is
@@ -195,12 +198,12 @@ and are not part of the `npm pack` output):
 
 | Path | Purpose |
 |---|---|
-| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.6.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
+| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.6.1, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
 | `cordis.patch.yml` | Loader rows: `mcp-everything` (MCP client), `everything-ui` (Host + Client UI bundle row) and `skill-filesystem-everything` (skill directory provider); Win32-only guard |
 | `index.js` | Host action bridge: `POST /everything-mcp/actions` for status, winget install/download and start, with auth, same-origin and loopback-only mutation checks |
 | `client.js` | DSH Web UI: the “Everything environment” card via `plugins.bundle.settings`, `settings.section` and its `settings.section.icon` |
 | `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery (including managed updates), safe system-tool lookup, process-tree termination, text cleanup, version comparison, ZIP extraction and official update-source checks |
-| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.6.0 |
+| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.6.1 |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled unmodified |
 | `skills/everything/` | The `everything-search` skill and its query-syntax / command-line references |
 | `locale/en.json`, `locale/zh.json` | Plugin title, description and detail-document path |
@@ -234,7 +237,7 @@ and are not part of the `npm pack` output):
 
 # Everything 搜索 — 在另一台电脑上安装
 
-`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.6.0**），提供六个
+`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.6.1**），提供六个
 `mcp__everything__*` 工具（`search`、`count`、`export`、`show`、`cli`、`status`）以及
 `everything-search` 技能，全部基于本机的 Everything 索引。
 
@@ -375,6 +378,7 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
 ## 常见问题
 
 - **安装后看不到工具**：扩展包未启用，或当前会话是旧的。在 **插件** 中启用并新开会话。
+- **卡片提示“宿主插件仍是旧版本”（`host-outdated` / `invalid-action`）**：浏览器里的客户端已更新，但 Host 仍运行旧版 `index.js`。在 **插件** 页把 **Everything 搜索** 停用再启用（或重启 DSH），刷新页面后重试；不需要重装。
 - **没有安装 Everything**：插件只附带 `es.exe`，不包含 Everything 本体。`mcp__everything__status` 会返回
   `everything_installed: no` 和 `install_hint`。请从 <https://www.voidtools.com/downloads/> 下载安装并启动一次后
   重试；若装在自定义目录，请设置 `EVERYTHING_EXE_PATH`。
@@ -396,12 +400,12 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
 
 | 路径 | 作用 |
 |---|---|
-| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.6.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
+| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.6.1、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
 | `cordis.patch.yml` | Loader 行：`mcp-everything`（MCP 客户端）、`everything-ui`（Host + Client UI 行）与 `skill-filesystem-everything`（技能目录提供者）；Win32 平台守卫 |
 | `index.js` | Host 操作桥：`POST /everything-mcp/actions`，提供状态、winget 安装/下载与启动，带鉴权、同源校验与仅回环可变更限制 |
 | `client.js` | DSH Web UI：通过 `plugins.bundle.settings`、`settings.section` 与 `settings.section.icon` 提供「Everything 环境」卡片 |
 | `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位（含托管更新）、安全系统工具查找、进程树终止、文本清理、版本比较、ZIP 提取与官方更新源检查 |
-| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.6.0 |
+| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.6.1 |
 | `server/bin/es.exe` | 随包原样附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其查询语法/命令行参考 |
 | `locale/en.json`、`locale/zh.json` | 插件标题、描述与详情文档路径 |
