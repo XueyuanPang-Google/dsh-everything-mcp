@@ -1,6 +1,6 @@
 # Everything search — install on another PC
 
-`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.6.1**). It adds six
+`@local/everything-mcp` is a DeepSeek Harness bundle (current version **1.7.0**). It adds six
 `mcp__everything__*` tools (`search`, `count`, `export`, `show`, `cli`, `status`) and the
 `everything-search` skill, all backed by the Everything index on the local machine.
 
@@ -131,7 +131,17 @@ button and two rows:
   did not reach the target, it falls back to the official installer. Beta updates always use the
   official installer. Installers are downloaded to the `Updates` subfolder of the download
   directory, verified against the official `.sha256` file, and launched for the Windows UAC
-  prompt; Everything may restart.
+  prompt; Everything may restart. After installing 1.5 Beta, **Switch to 1.4.x** reinstalls stable
+  with an explicit downgrade warning; downgrades skip winget and still verify the official
+  installer.
+- **Progress and cancellation** — while an update runs, the card polls `update-progress` and shows
+  the current phase (checking, downloading, verifying, installing, winget, launching) plus
+  downloaded/total bytes. **Cancel update** calls `cancel-update`, which aborts the download or
+  terminates the winget process tree; cancelling leaves the previous files untouched.
+- **Plugin version** — the update check also reads this plugin's latest GitHub Release tag. When a
+  newer version exists, the Plugin row shows the version and an **Open release** link. The plugin
+  itself still needs to be reinstalled/reloaded from Plugins; `es.exe` and Everything keep updating
+  independently.
 
 Update checks use only public official sources (GitHub Releases and voidtools.com), require no
 login, and cache release metadata for six hours (the check button forces a refresh after 15
@@ -198,12 +208,12 @@ and are not part of the `npm pack` output):
 
 | Path | Purpose |
 |---|---|
-| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.6.1, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
+| `package.json` | Bundle manifest: name `@local/everything-mcp`, version 1.7.0, `private: true`, MIT license, exports, `files`, `dsh.bundle` and `dsh.client` declarations |
 | `cordis.patch.yml` | Loader rows: `mcp-everything` (MCP client), `everything-ui` (Host + Client UI bundle row) and `skill-filesystem-everything` (skill directory provider); Win32-only guard |
 | `index.js` | Host action bridge: `POST /everything-mcp/actions` for status, winget install/download and start, with auth, same-origin and loopback-only mutation checks |
 | `client.js` | DSH Web UI: the “Everything environment” card via `plugins.bundle.settings`, `settings.section` and its `settings.section.icon` |
 | `lib/` | Shared Host/MCP helpers: Everything/es.exe path discovery (including managed updates), safe system-tool lookup, process-tree termination, text cleanup, version comparison, ZIP extraction and official update-source checks |
-| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.6.1 |
+| `server/mcp-server.mjs` | Self-contained stdio MCP server (no npm dependencies), version 1.7.0 |
 | `server/bin/es.exe` | Everything command-line interface 1.1.0.27, bundled unmodified |
 | `skills/everything/` | The `everything-search` skill and its query-syntax / command-line references |
 | `locale/en.json`, `locale/zh.json` | Plugin title, description and detail-document path |
@@ -237,7 +247,7 @@ and are not part of the `npm pack` output):
 
 # Everything 搜索 — 在另一台电脑上安装
 
-`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.6.1**），提供六个
+`@local/everything-mcp` 是一个 DeepSeek Harness 扩展包（当前版本 **1.7.0**），提供六个
 `mcp__everything__*` 工具（`search`、`count`、`export`、`show`、`cli`、`status`）以及
 `everything-search` 技能，全部基于本机的 Everything 索引。
 
@@ -347,7 +357,13 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
   <https://www.voidtools.com/downloads/> 动态读取的最新 **1.4 稳定版** 与 **1.5 Beta**。稳定版优先
   执行 `winget upgrade --id voidtools.Everything`；winget 不可用或安装后的文件版本未达到目标时，回退到
   官方安装包。Beta 始终使用官方安装包。安装包下载到下载目录的 `Updates` 子目录，校验官网 `.sha256`
-  后启动安装程序，由 Windows UAC 提示确认；Everything 可能会重启。
+  后启动安装程序，由 Windows UAC 提示确认；Everything 可能会重启。安装 1.5 Beta 后可通过「切换到 1.4.x」
+  重新安装稳定版（会明确提示这是较旧版本）；降级不走 winget，仍使用并校验官方安装包。
+- **进度与取消** — 更新期间卡片会轮询 `update-progress`，显示当前阶段（检查、下载、校验、安装、winget、
+  启动安装程序）和已下载/总字节数。「取消更新」调用 `cancel-update`，中止下载或终止 winget 进程树；取消不会
+  改动原有文件。
+- **插件版本** — 更新检查同时读取本插件最新的 GitHub Release tag；有新版时插件行会显示版本和「打开 Release」
+  链接。插件自身仍需在「插件」页重新安装或重新加载；`es.exe` 与 Everything 继续独立更新。
 
 更新检查只访问公开的官方来源（GitHub Releases 与 voidtools.com），不需要登录；版本元数据缓存 6 小时
 （点击「检查更新」在 15 秒后可强制刷新）。由于没有写死版本号，即使本插件不再发版，卡片仍能发现新的
@@ -400,12 +416,12 @@ Everything 已安装后，卡片会显示「版本更新」区块，包含「检
 
 | 路径 | 作用 |
 |---|---|
-| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.6.1、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
+| `package.json` | Bundle 清单：包名 `@local/everything-mcp`、版本 1.7.0、`private: true`、MIT 许可、exports、`files`、`dsh.bundle` 与 `dsh.client` 声明 |
 | `cordis.patch.yml` | Loader 行：`mcp-everything`（MCP 客户端）、`everything-ui`（Host + Client UI 行）与 `skill-filesystem-everything`（技能目录提供者）；Win32 平台守卫 |
 | `index.js` | Host 操作桥：`POST /everything-mcp/actions`，提供状态、winget 安装/下载与启动，带鉴权、同源校验与仅回环可变更限制 |
 | `client.js` | DSH Web UI：通过 `plugins.bundle.settings`、`settings.section` 与 `settings.section.icon` 提供「Everything 环境」卡片 |
 | `lib/` | Host 与 MCP 服务共享的辅助模块：Everything/es.exe 路径定位（含托管更新）、安全系统工具查找、进程树终止、文本清理、版本比较、ZIP 提取与官方更新源检查 |
-| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.6.1 |
+| `server/mcp-server.mjs` | 自包含的 stdio MCP 服务（无 npm 依赖），版本 1.7.0 |
 | `server/bin/es.exe` | 随包原样附带的 Everything 命令行接口 1.1.0.27 |
 | `skills/everything/` | `everything-search` 技能及其查询语法/命令行参考 |
 | `locale/en.json`、`locale/zh.json` | 插件标题、描述与详情文档路径 |

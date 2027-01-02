@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.6.x (current) | Yes — security fixes land on `main` and in the next release |
-| 1.5.x and earlier | No |
+| 1.7.x (current) | Yes — security fixes land on `main` and in the next release |
+| 1.6.x and earlier | No |
 
 The version is declared in `package.json` and mirrored in `CHANGELOG.md` and the MCP server's
 `SERVER_VERSION`. Tagged GitHub Releases exist from `v1.3.0` onward; install the latest release
@@ -46,15 +46,20 @@ report as soon as practical and coordinate disclosure with you.
   rewrites the peer and Host to loopback is indistinguishable from a local client; do not expose
   DSH through such a proxy when local-only mutations must be enforced.
 - **Official updates.** Update discovery reads only the public GitHub API for
-  `voidtools/ES` and the official <https://www.voidtools.com/downloads/> page; release metadata is
-  cached for six hours. `update-es` downloads the matching-architecture release ZIP, verifies the
+  `voidtools/ES`, this plugin's own releases, and the official
+  <https://www.voidtools.com/downloads/> page; release metadata is cached for six hours. The plugin
+  row is informational only (latest version and a release link); the plugin never self-installs. `update-es` downloads the matching-architecture release ZIP, verifies the
   GitHub asset SHA-256 digest when provided, extracts `es.exe` in memory, runs the candidate with
   `-version` and only replaces the managed copy at
   `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe` after the reported version matches. The plugin
   package is never modified. `update-everything` accepts only the channels `stable` and `beta`;
   the beta/fallback installer path requires the official `.sha256` file to match before the
-  installer is launched, and stable updates prefer `winget upgrade`. Update actions are local-only
-  and require no client-supplied URLs or paths. An optional GitHub proxy configured through
+  installer is launched, and stable updates prefer `winget upgrade`. An explicit `allowDowngrade`
+  request may switch to an older official catalog version (for example 1.5 Beta back to 1.4 stable),
+  but it skips winget and still requires the official installer SHA-256. `update-progress` is
+  read-only and remotely readable; all update/cancel mutations are local-only and require no
+  client-supplied URLs or paths. `cancel-update` aborts the active download or terminates the
+  active winget process tree. An optional GitHub proxy configured through
   `EVERYTHING_GH_PROXY` / `GH_PROXY` is opt-in and therefore trusted for the GitHub metadata and
   `es.exe` archive it serves; the Host still verifies the release digest when present, checks the
   candidate's `-version` output, and refuses Everything installers unless the official

@@ -1,6 +1,6 @@
 {
   "name": "@local/everything-mcp",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "Search and control the Everything index on this Windows machine.",

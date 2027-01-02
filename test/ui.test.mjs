@@ -171,12 +171,16 @@ test('action handler blocks remote mutations with a forged loopback Host and red
   const headers = { host: '127.0.0.1:51921', 'content-type': 'application/json' };
   const remote = '192.168.1.8';
 
-  for (const action of ['install', 'update-es', 'reset-es', 'update-everything']) {
+  for (const action of ['install', 'update-es', 'reset-es', 'update-everything', 'cancel-update']) {
     const blocked = mockResponse();
     await handler(mockRequest({ action, channel: 'stable' }, headers, remote), blocked);
     assert.equal(blocked.statusCode, 403, action + ' must be local-only');
     assert.equal(JSON.parse(blocked.body).code, 'local-only');
   }
+  const progress = mockResponse();
+  await handler(mockRequest({ action: 'update-progress' }, headers, remote), progress);
+  assert.equal(progress.statusCode, 200);
+  assert.equal(JSON.parse(progress.body).active, false, 'progress is readable remotely');
 
   const start = mockResponse();
   await handler(mockRequest({ action: 'start' }, { ...headers, 'x-forwarded-for': '203.0.113.5' }, '127.0.0.1'), start);

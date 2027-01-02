@@ -884,6 +884,177 @@ window.__ModuleLoader__.load({
       }
     };
     for (const [locale, entries] of Object.entries(UPDATE_STRINGS)) Object.assign(dict[locale], entries);
+    const EXTRA_STRINGS = {
+      zh: {
+        phaseChecking: '正在检查版本…',
+        phaseDownloading: '正在下载…',
+        phaseVerifying: '正在校验…',
+        phaseInstalling: '正在安装…',
+        phaseWinget: '正在通过 winget 更新…',
+        phaseLaunching: '正在启动安装程序…',
+        cancelUpdate: '取消更新',
+        cancellingUpdate: '正在取消…',
+        updateCancelled: '更新已取消。',
+        switchToVersion: '切换到 {version}',
+        currentNewer: '当前版本更新',
+        confirmSwitchEverything: '将 Everything 切换到 {version}（{channel}）。这会重新安装较旧版本，配置通常保留，但 Everything 可能需要重启；安装程序可能请求 UAC。继续吗？',
+        confirmSwitch: '确认切换',
+        switchedDone: 'Everything 已切换到 {version}。',
+        pluginLabel: '插件',
+        pluginUpdateAvailable: '有新版本 {version}',
+        openRelease: '打开 Release',
+        pluginUpdateNote: '插件自身需在「插件」页重新安装新版本（或本地 git pull 后停用/启用）；es.exe 与 Everything 仍可独立更新。',
+        errNoActiveUpdate: '当前没有正在进行的更新。'
+      },
+      en: {
+        phaseChecking: 'Checking versions…',
+        phaseDownloading: 'Downloading…',
+        phaseVerifying: 'Verifying…',
+        phaseInstalling: 'Installing…',
+        phaseWinget: 'Updating through winget…',
+        phaseLaunching: 'Starting the installer…',
+        cancelUpdate: 'Cancel update',
+        cancellingUpdate: 'Cancelling…',
+        updateCancelled: 'The update was cancelled.',
+        switchToVersion: 'Switch to {version}',
+        currentNewer: 'Current version is newer',
+        confirmSwitchEverything: 'This switches Everything to {version} ({channel}). It reinstalls an older version; settings are usually kept, but Everything may need to restart and Windows may show a UAC prompt. Continue?',
+        confirmSwitch: 'Switch version',
+        switchedDone: 'Everything was switched to {version}.',
+        pluginLabel: 'Plugin',
+        pluginUpdateAvailable: 'Version {version} is available',
+        openRelease: 'Open release',
+        pluginUpdateNote: 'To update the plugin itself, reinstall it from the Plugins page (or git pull a local clone and disable/enable it); es.exe and Everything can still update independently.',
+        errNoActiveUpdate: 'No update is currently running.'
+      },
+      ja: {
+        phaseChecking: 'バージョンを確認中…',
+        phaseDownloading: 'ダウンロード中…',
+        phaseVerifying: '検証中…',
+        phaseInstalling: 'インストール中…',
+        phaseWinget: 'winget で更新中…',
+        phaseLaunching: 'インストーラーを起動中…',
+        cancelUpdate: '更新をキャンセル',
+        cancellingUpdate: 'キャンセル中…',
+        updateCancelled: '更新をキャンセルしました。',
+        switchToVersion: '{version} に切り替え',
+        currentNewer: '現在のバージョンの方が新しいです',
+        confirmSwitchEverything: 'Everything を {version}（{channel}）に切り替えます。古いバージョンを再インストールするため、設定は通常保持されますが、Everything の再起動や UAC の確認が必要になる場合があります。続行しますか？',
+        confirmSwitch: '切り替えを確認',
+        switchedDone: 'Everything を {version} に切り替えました。',
+        pluginLabel: 'プラグイン',
+        pluginUpdateAvailable: '新しいバージョン {version} があります',
+        openRelease: 'Release を開く',
+        pluginUpdateNote: 'プラグイン自体は「プラグイン」ページから再インストール（またはローカルで git pull 後に無効化/有効化）して更新します。es.exe と Everything は引き続き個別に更新できます。',
+        errNoActiveUpdate: '現在実行中の更新はありません。'
+      },
+      es: {
+        phaseChecking: 'Comprobando versiones…',
+        phaseDownloading: 'Descargando…',
+        phaseVerifying: 'Verificando…',
+        phaseInstalling: 'Instalando…',
+        phaseWinget: 'Actualizando mediante winget…',
+        phaseLaunching: 'Iniciando el instalador…',
+        cancelUpdate: 'Cancelar actualización',
+        cancellingUpdate: 'Cancelando…',
+        updateCancelled: 'La actualización se canceló.',
+        switchToVersion: 'Cambiar a {version}',
+        currentNewer: 'La versión actual es más nueva',
+        confirmSwitchEverything: 'Esto cambia Everything a {version} ({channel}). Reinstala una versión anterior; la configuración suele conservarse, pero Everything puede reiniciarse y Windows puede mostrar un aviso de UAC. ¿Continuar?',
+        confirmSwitch: 'Confirmar cambio',
+        switchedDone: 'Everything se cambió a {version}.',
+        pluginLabel: 'Plugin',
+        pluginUpdateAvailable: 'La versión {version} está disponible',
+        openRelease: 'Abrir release',
+        pluginUpdateNote: 'Para actualizar el plugin, reinstálalo desde la página Plugins (o haz git pull de una copia local y desactívalo/actívalo); es.exe y Everything pueden seguir actualizándose por separado.',
+        errNoActiveUpdate: 'No hay ninguna actualización en curso.'
+      },
+      fr: {
+        phaseChecking: 'Vérification des versions…',
+        phaseDownloading: 'Téléchargement…',
+        phaseVerifying: 'Vérification…',
+        phaseInstalling: 'Installation…',
+        phaseWinget: 'Mise à jour via winget…',
+        phaseLaunching: 'Lancement de l’installateur…',
+        cancelUpdate: 'Annuler la mise à jour',
+        cancellingUpdate: 'Annulation…',
+        updateCancelled: 'La mise à jour a été annulée.',
+        switchToVersion: 'Passer à {version}',
+        currentNewer: 'La version actuelle est plus récente',
+        confirmSwitchEverything: 'Cela passe Everything à {version} ({channel}). Une version plus ancienne sera réinstallée ; les réglages sont généralement conservés, mais Everything peut redémarrer et Windows peut afficher une invite UAC. Continuer ?',
+        confirmSwitch: 'Confirmer le changement',
+        switchedDone: 'Everything est passé à {version}.',
+        pluginLabel: 'Plugin',
+        pluginUpdateAvailable: 'La version {version} est disponible',
+        openRelease: 'Ouvrir la release',
+        pluginUpdateNote: 'Pour mettre à jour le plugin, réinstallez-le depuis la page Plugins (ou git pull d’une copie locale puis désactivez/réactivez-le) ; es.exe et Everything peuvent toujours se mettre à jour séparément.',
+        errNoActiveUpdate: 'Aucune mise à jour en cours.'
+      },
+      de: {
+        phaseChecking: 'Versionen werden geprüft…',
+        phaseDownloading: 'Wird heruntergeladen…',
+        phaseVerifying: 'Wird überprüft…',
+        phaseInstalling: 'Wird installiert…',
+        phaseWinget: 'Aktualisierung über winget…',
+        phaseLaunching: 'Installer wird gestartet…',
+        cancelUpdate: 'Update abbrechen',
+        cancellingUpdate: 'Wird abgebrochen…',
+        updateCancelled: 'Das Update wurde abgebrochen.',
+        switchToVersion: 'Auf {version} wechseln',
+        currentNewer: 'Die aktuelle Version ist neuer',
+        confirmSwitchEverything: 'Damit wird Everything auf {version} ({channel}) umgestellt. Eine ältere Version wird neu installiert; Einstellungen bleiben meist erhalten, aber Everything muss möglicherweise neu starten und Windows kann eine UAC-Abfrage zeigen. Fortfahren?',
+        confirmSwitch: 'Wechsel bestätigen',
+        switchedDone: 'Everything wurde auf {version} umgestellt.',
+        pluginLabel: 'Plugin',
+        pluginUpdateAvailable: 'Version {version} ist verfügbar',
+        openRelease: 'Release öffnen',
+        pluginUpdateNote: 'Um das Plugin selbst zu aktualisieren, installiere es auf der Seite „Plugins“ neu (oder git pull eines lokalen Klons und deaktivieren/aktivieren); es.exe und Everything lassen sich weiterhin unabhängig aktualisieren.',
+        errNoActiveUpdate: 'Derzeit läuft kein Update.'
+      },
+      ru: {
+        phaseChecking: 'Проверка версий…',
+        phaseDownloading: 'Загрузка…',
+        phaseVerifying: 'Проверка…',
+        phaseInstalling: 'Установка…',
+        phaseWinget: 'Обновление через winget…',
+        phaseLaunching: 'Запуск установщика…',
+        cancelUpdate: 'Отменить обновление',
+        cancellingUpdate: 'Отмена…',
+        updateCancelled: 'Обновление отменено.',
+        switchToVersion: 'Перейти на {version}',
+        currentNewer: 'Текущая версия новее',
+        confirmSwitchEverything: 'Everything будет переключён на {version} ({channel}). Будет переустановлена более старая версия; настройки обычно сохраняются, но Everything может перезапуститься, а Windows может запросить UAC. Продолжить?',
+        confirmSwitch: 'Подтвердить переключение',
+        switchedDone: 'Everything переключён на {version}.',
+        pluginLabel: 'Плагин',
+        pluginUpdateAvailable: 'Доступна версия {version}',
+        openRelease: 'Открыть релиз',
+        pluginUpdateNote: 'Чтобы обновить сам плагин, переустановите его на странице «Плагины» (или выполните git pull локального клона и отключите/включите его); es.exe и Everything по-прежнему обновляются независимо.',
+        errNoActiveUpdate: 'Сейчас нет выполняющегося обновления.'
+      },
+      pt: {
+        phaseChecking: 'Verificando versões…',
+        phaseDownloading: 'Baixando…',
+        phaseVerifying: 'Verificando…',
+        phaseInstalling: 'Instalando…',
+        phaseWinget: 'Atualizando via winget…',
+        phaseLaunching: 'Iniciando o instalador…',
+        cancelUpdate: 'Cancelar atualização',
+        cancellingUpdate: 'Cancelando…',
+        updateCancelled: 'A atualização foi cancelada.',
+        switchToVersion: 'Mudar para {version}',
+        currentNewer: 'A versão atual é mais recente',
+        confirmSwitchEverything: 'Isso muda o Everything para {version} ({channel}). Uma versão mais antiga será reinstalada; as configurações geralmente são mantidas, mas o Everything pode reiniciar e o Windows pode mostrar um aviso de UAC. Continuar?',
+        confirmSwitch: 'Confirmar troca',
+        switchedDone: 'Everything foi mudado para {version}.',
+        pluginLabel: 'Plugin',
+        pluginUpdateAvailable: 'A versão {version} está disponível',
+        openRelease: 'Abrir release',
+        pluginUpdateNote: 'Para atualizar o plugin em si, reinstale-o na página Plugins (ou faça git pull de um clone local e desative/ative-o); es.exe e Everything continuam podendo ser atualizados separadamente.',
+        errNoActiveUpdate: 'Nenhuma atualização em andamento.'
+      }
+    };
+    for (const [locale, entries] of Object.entries(EXTRA_STRINGS)) Object.assign(dict[locale], entries);
 
     const STYLE = [
       '.everything-ui-page { display: flex; flex-direction: column; gap: 18px; padding: 4px 0 24px; max-width: 860px; min-width: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }',
@@ -978,7 +1149,19 @@ window.__ModuleLoader__.load({
       'update-everything-failed': 'errUpdateEverything',
       'unsupported-arch': 'errUnsupportedArch',
       'host-outdated': 'errHostOutdated',
-      'invalid-channel': 'errInvalidAction'
+      'invalid-channel': 'errInvalidAction',
+      cancelled: 'updateCancelled',
+      'no-active-update': 'errNoActiveUpdate'
+    };
+
+    const UPDATE_PHASE_KEYS = {
+      checking: 'phaseChecking',
+      downloading: 'phaseDownloading',
+      verifying: 'phaseVerifying',
+      installing: 'phaseInstalling',
+      winget: 'phaseWinget',
+      launching: 'phaseLaunching',
+      launched: 'phaseLaunching'
     };
 
     let idSeed = 0;
@@ -1097,6 +1280,7 @@ window.__ModuleLoader__.load({
         if (result.action === 'reset-es') return t('resetEsDone');
         if (result.action === 'update-everything') {
           if (result.alreadyLatest) return t('upToDateDone');
+          if (result.downgraded) return formatMessage(t('switchedDone'), { version: result.version || '' });
           if (result.launched) return formatMessage(t('everythingInstallerLaunched'), { version: result.version || '' });
           return formatMessage(t('everythingUpdateDone'), { version: result.version || '' });
         }
@@ -1183,6 +1367,8 @@ window.__ModuleLoader__.load({
       const [updateInfo, setUpdateInfo] = useState(null);
       const [updateLoading, setUpdateLoading] = useState(false);
       const [updateError, setUpdateError] = useState(null);
+      const [updateProgress, setUpdateProgress] = useState(null);
+      const [cancellingUpdate, setCancellingUpdate] = useState(false);
       const alive = useRef(true);
       const requestSeq = useRef(0);
       const updateSeq = useRef(0);
@@ -1252,6 +1438,38 @@ window.__ModuleLoader__.load({
       }, []);
 
       useEffect(() => { void refresh(); }, [refresh]);
+
+      // While an update action is in flight, poll the Host job state for phase/progress and cancellation.
+      useEffect(() => {
+        const updating = pending === 'update-es' || pending === 'update-everything';
+        if (!updating) {
+          setUpdateProgress(null);
+          setCancellingUpdate(false);
+          return undefined;
+        }
+        let disposed = false;
+        const poll = async () => {
+          try {
+            const info = await callAction('update-progress');
+            if (!disposed && alive.current) setUpdateProgress(info && info.job ? info.job : null);
+          } catch (_) { /* progress polling is best-effort */ }
+        };
+        void poll();
+        const timer = setInterval(poll, 500);
+        return () => { disposed = true; clearInterval(timer); };
+      }, [pending]);
+
+      const cancelUpdate = useCallback(async () => {
+        if (!alive.current) return;
+        setCancellingUpdate(true);
+        try {
+          await callAction('cancel-update');
+        } catch (_) {
+          /* the update POST will surface any failure */
+        } finally {
+          if (alive.current) setCancellingUpdate(false);
+        }
+      }, []);
 
       const checkUpdates = useCallback(async (options) => {
         if (!alive.current) return;
@@ -1343,11 +1561,11 @@ window.__ModuleLoader__.load({
         };
       }, [shouldPoll, refresh]);
 
-      return { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates };
+      return { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates, updateProgress, cancellingUpdate, cancelUpdate };
     }
 
     function EverythingCard({ t, controller }) {
-      const { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates } = controller;
+      const { status, loading, error, pending, result, refresh, run, updateInfo, updateLoading, updateError, checkUpdates, updateProgress, cancellingUpdate, cancelUpdate } = controller;
       const [confirming, setConfirming] = useState(null);
       const [copyState, setCopyState] = useState('idle');
       const baseId = useStableId('everything-ui-panel');
@@ -1498,8 +1716,11 @@ window.__ModuleLoader__.load({
         const current = confirming;
         closeConfirm(true);
         if (current.kind === 'install') void run('install');
-        else if (current.kind === 'update-everything') void run('update-everything', { channel: current.channel });
-        else if (current.kind === 'reset-es') void run('reset-es');
+        else if (current.kind === 'update-everything') {
+          const payload = { channel: current.channel };
+          if (current.allowDowngrade) payload.allowDowngrade = true;
+          void run('update-everything', payload);
+        } else if (current.kind === 'reset-es') void run('reset-es');
       };
 
       const handleConfirmKeyDown = (event) => {
@@ -1509,8 +1730,15 @@ window.__ModuleLoader__.load({
         closeConfirm(true);
       };
 
+      const updatePending = pending === 'update-es' || pending === 'update-everything';
       let progressText = '';
-      if (pending === 'install') progressText = t('installing');
+      if (updatePending && updateProgress && updateProgress.phase) {
+        const phaseKey = UPDATE_PHASE_KEYS[updateProgress.phase];
+        progressText = t(phaseKey || (pending === 'update-es' ? 'updatingEs' : 'updatingEverything'));
+        if (updateProgress.phase === 'downloading' && updateProgress.totalBytes && updateProgress.receivedBytes) {
+          progressText += ' ' + formatBytes(updateProgress.receivedBytes) + ' / ' + formatBytes(updateProgress.totalBytes);
+        }
+      } else if (pending === 'install') progressText = t('installing');
       else if (pending === 'download') progressText = t('downloading');
       else if (pending === 'start') progressText = t('starting');
       else if (pending === 'update-es') progressText = t('updatingEs');
@@ -1520,11 +1748,18 @@ window.__ModuleLoader__.load({
       else if (copyState === 'copied') progressText = t('copied');
       else if (copyState === 'failed') progressText = t('copyFailed');
       const progressBusy = busy || (loading && Boolean(status));
-      const progressNode = progressText
+      const cancelNode = updatePending && updateProgress && updateProgress.canCancel !== false
+        ? h('button', {
+            key: 'cancel-update', type: 'button', className: 'everything-ui-btn', disabled: cancellingUpdate,
+            onClick: () => { void cancelUpdate(); }
+          }, cancellingUpdate ? t('cancellingUpdate') : t('cancelUpdate'))
+        : null;
+      const progressNode = progressText || cancelNode
         ? [
             progressBusy ? h('span', { key: 'spinner', className: 'everything-ui-spinner', 'aria-hidden': 'true' }) : null,
-            h('span', { key: 'text' }, progressText)
-          ]
+            progressText ? h('span', { key: 'text' }, progressText) : null,
+            cancelNode
+          ].filter(Boolean)
         : null;
 
       const actions = [];
@@ -1599,6 +1834,9 @@ window.__ModuleLoader__.load({
           ? detailsNode(t, ['es: ' + updateInfo.es.error], 'es-update-details') : null;
         const everythingErrorDetails = updateInfo && updateInfo.everything && updateInfo.everything.error
           ? detailsNode(t, ['everything: ' + updateInfo.everything.error], 'everything-update-details') : null;
+        const pluginInfo = updateInfo && updateInfo.plugin ? updateInfo.plugin : null;
+        const pluginErrorDetails = pluginInfo && pluginInfo.error
+          ? detailsNode(t, ['plugin: ' + pluginInfo.error], 'plugin-update-details') : null;
         const sourceLabel = esSource === 'env' ? t('esSourceEnv') : esSource === 'managed' ? t('esSourceManaged') : t('esSourceBundled');
         const esButtons = [];
         if (isLocal && esSource !== 'env' && esLatest && (!esCurrent || esUpdateAvailable)) {
@@ -1622,15 +1860,25 @@ window.__ModuleLoader__.load({
           if (!release) return null;
           const label = key === 'stable' ? t('stableChannel') : t('betaChannel');
           const updateLabel = formatMessage(t('updateToVersion'), { version: release.version });
+          const switchLabel = formatMessage(t('switchToVersion'), { version: release.version });
+          const working = pending === 'update-everything' && confirming && confirming.kind === 'update-everything' && confirming.channel === key;
           let control;
-          if (release.updateAvailable && isLocal) {
-            const working = pending === 'update-everything' && confirming && confirming.kind === 'update-everything' && confirming.channel === key;
+          if (isLocal && release.updateAvailable) {
             control = h('button', {
               key: 'action-' + key, type: 'button', className: 'everything-ui-btn', disabled: busy || updateLoading,
               onClick: () => openConfirm({ kind: 'update-everything', channel: key, version: release.version })
             }, working ? t('updatingEverything') : updateLabel);
+          } else if (isLocal && release.currentNewer) {
+            control = h('button', {
+              key: 'switch-' + key, type: 'button', className: 'everything-ui-btn', disabled: busy || updateLoading,
+              onClick: () => openConfirm({ kind: 'update-everything', channel: key, version: release.version, allowDowngrade: true })
+            }, working ? t('updatingEverything') : switchLabel);
+          } else if (release.updateAvailable) {
+            control = h('span', { key: 'status-' + key, className: 'everything-ui-update-badge' }, updateLabel);
+          } else if (release.currentNewer) {
+            control = h('span', { key: 'status-' + key, className: 'everything-ui-update-badge' }, t('currentNewer'));
           } else {
-            control = h('span', { key: 'status-' + key, className: 'everything-ui-update-badge' }, release.updateAvailable ? updateLabel : t('upToDate'));
+            control = h('span', { key: 'status-' + key, className: 'everything-ui-update-badge' }, t('upToDate'));
           }
           return h('div', { key: 'channel-' + key, className: 'everything-ui-update-line' },
             h('span', null, label + ' · ' + release.version),
@@ -1659,8 +1907,23 @@ window.__ModuleLoader__.load({
             ),
             channelNodes,
             everythingErrorDetails
-          )
-        ];
+          ),
+          pluginInfo ? h('div', { key: 'plugin', className: 'everything-ui-update-row' },
+            h('div', { className: 'everything-ui-update-head' },
+              h('span', { className: 'everything-ui-update-name' }, t('pluginLabel')),
+              h('span', { className: 'everything-ui-update-version' }, pluginInfo.currentVersion ? formatMessage(t('currentVersion'), { version: pluginInfo.currentVersion }) : t('versionUnknown'))
+            ),
+            h('div', { className: 'everything-ui-update-line' },
+              h('span', null, pluginInfo.latestVersion ? formatMessage(t('latestVersion'), { version: pluginInfo.latestVersion }) : (updateLoading ? t('checkingUpdates') : t('versionUnknown'))),
+              h('span', { className: 'everything-ui-update-badge' }, pluginInfo.updateAvailable ? formatMessage(t('pluginUpdateAvailable'), { version: pluginInfo.latestVersion }) : t('upToDate'))
+            ),
+            pluginInfo.updateAvailable && pluginInfo.releaseUrl ? h('div', { className: 'everything-ui-update-actions' },
+              h('a', { className: 'everything-ui-btn', href: pluginInfo.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, t('openRelease'))
+            ) : null,
+            pluginInfo.updateAvailable ? h('p', { className: 'everything-ui-updates-desc' }, t('pluginUpdateNote')) : null,
+            pluginErrorDetails
+          ) : null
+        ].filter(Boolean);
         updatesNode = h('div', { className: 'everything-ui-updates' },
           h('div', { className: 'everything-ui-updates-head' },
             h('div', { className: 'everything-ui-updates-heading' },
@@ -1722,11 +1985,11 @@ window.__ModuleLoader__.load({
       let confirmText = t('installConfirm');
       let confirmLabel = t('confirmInstall');
       if (confirming && confirming.kind === 'update-everything') {
-        confirmText = formatMessage(t('confirmUpdateEverything'), {
+        confirmText = formatMessage(t(confirming.allowDowngrade ? 'confirmSwitchEverything' : 'confirmUpdateEverything'), {
           version: confirming.version || '',
           channel: confirming.channel === 'stable' ? t('stableChannel') : t('betaChannel')
         });
-        confirmLabel = t('confirmUpdate');
+        confirmLabel = t(confirming.allowDowngrade ? 'confirmSwitch' : 'confirmUpdate');
       } else if (confirming && confirming.kind === 'reset-es') {
         confirmText = t('resetEsConfirm');
         confirmLabel = t('confirmReset');

@@ -74,7 +74,7 @@ flowchart LR
 - **仅 GitHub**：通过 `github:XueyuanPang-Google/dsh-everything-mcp` 或本地克隆安装。
 - **未上 npm**：`package.json` 为 `private: true`，`npm publish` 会被拒绝；`publishConfig.access = "public"` 只是为将来可能的 npm 发布预留的设置，当前没有任何 npm 包可安装。
 - 若将来要发布到 npm：需要先移除 `private`、把 `@local` 换成自有 scope（或改用未占用包名）、补全发布流程后再改 README。
-- 版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.6.1**）；仓库从 `v1.3.0` 起提供 git tag 与 GitHub Release，但尚未发布到 npm。
+- 版本以 `package.json`、`CHANGELOG.md` 与 MCP 服务的 `SERVER_VERSION` 为准（当前 **1.7.0**）；仓库从 `v1.3.0` 起提供 git tag 与 GitHub Release，但尚未发布到 npm。
 
 ### 运行前提
 
@@ -108,14 +108,16 @@ git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
 - 用 `github:XueyuanPang-Google/dsh-everything-mcp` 这种**未固定 commit** 的地址安装时，DSH 不会把它视为可更新的 Git 版本（只有注册表安装，或固定到完整 40 位 commit 的 Git spec，才会被插件页的更新流程/`update` 标记覆盖），因此**插件页不会出现版本更新或一键升级入口**。
 - **升级方式**：在 **插件** 页移除旧包，再重新添加一次仓库地址即可；`serverName` 仍是 `everything`，历史会话中的工具名保持不变。
 - 需要可复现安装时，可以在地址后固定完整 commit：`github:XueyuanPang-Google/dsh-everything-mcp#<40 位 commit SHA>`；本仓库未加入插件索引，所以日常升级仍建议按上一条移除后重装（或本地克隆后 `git pull` 再停用/启用）。
-- 当前版本为 1.6.1；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
+- 当前版本为 1.7.0；变更见 [CHANGELOG.md](CHANGELOG.md)。升级前请保留历史会话中需要的工具调用记录（工具名不会变）。
 
 ### 更新 Everything 与 es.exe
 
 Everything 已安装后，卡片会显示「版本更新」区块，可一键检查并更新两个组件：
 
 - **es.exe**：从 GitHub `voidtools/ES` 的最新 release 下载并校验，更新后的 `es.exe` 保存在 `%LOCALAPPDATA%\dsh-everything-mcp\bin\es.exe`（Host 与 MCP 服务会自动优先使用它），不会改动插件包内的文件，重装插件后仍保留。可点「恢复内置 es.exe」回退到插件自带版本；若设置了 `EVERYTHING_ES_PATH`，该路径始终优先，卡片不会覆盖它。
-- **Everything**：每次检查都会读取官网下载页，动态显示 1.4 稳定版与 1.5 Beta 的最新版本，不依赖插件发版。稳定版优先通过 `winget upgrade` 更新；winget 不可用或升级未生效时回退到官方安装包；1.5 Beta 使用官方安装包。安装包保存到下载目录下的 `Updates` 子目录，校验官网 SHA-256 后启动安装程序，由 Windows UAC 提示确认。
+- **Everything**：每次检查都会读取官网下载页，动态显示 1.4 稳定版与 1.5 Beta 的最新版本，不依赖插件发版。稳定版优先通过 `winget upgrade` 更新；winget 不可用或升级未生效时回退到官方安装包；1.5 Beta 使用官方安装包。安装包保存到下载目录下的 `Updates` 子目录，校验官网 SHA-256 后启动安装程序，由 Windows UAC 提示确认。安装了 1.5 Beta 后也可以点「切换到 1.4.x」重新安装稳定版（会明确警告是较旧版本，降级不走 winget，仍用官方安装包校验后启动）。
+- **进度与取消**：更新时显示当前阶段（检查版本 / 下载 / 校验 / 安装 / 启动安装程序 / winget 升级）和下载字节数；下载或 winget 阶段可点「取消更新」，取消后不会替换旧文件。
+- **插件自身版本**：更新区块同时检查本插件的 GitHub Releases 最新 tag；有新版时显示「打开 Release」链接。插件自身仍需在「插件」页重新安装或重新加载，`es.exe` 与 Everything 可继续独立更新。
 - 更新检查只访问公开的官方来源（GitHub Releases 与 voidtools.com），不需要登录，也不依赖本插件发布新版本；即使插件停止维护，仍可继续获取官方最新的 `es.exe` 与 Everything。
 - **GitHub 代理**：如果 GitHub 直连不稳定，可在启动 DSH 前设置 `EVERYTHING_GH_PROXY`（或 `GH_PROXY`）为代理前缀，多个用逗号分隔，例如 `https://gh-proxy.com/`；也支持 `{url}` 模板。`es.exe` 的版本查询与 ZIP 下载会优先走代理，失败后自动回退直连；GitHub API 不可用时还会回退到 release 页面解析最新 tag，下载仍校验 digest 和版本。第三方代理由你自行选择并信任。
 - **系统代理**：Node 24+ 可在启动 DSH 前设置 `NODE_USE_ENV_PROXY=1` 以及 `HTTPS_PROXY` / `HTTP_PROXY`，让内置 `fetch` 使用系统 HTTP(S) 代理。

@@ -59,6 +59,12 @@ jobs:
             Write-Error "Version mismatch: package.json=$($pkg.version), SERVER_VERSION=$($match.Groups[1].Value)"
             exit 1
           }
+          $index = Get-Content -Raw index.js
+          $pluginVersion = [regex]::Match($index, "PLUGIN_VERSION\s*=\s*'([^']+)'")
+          if (-not $pluginVersion.Success -or $pluginVersion.Groups[1].Value -ne $pkg.version) {
+            Write-Error "Version mismatch: package.json=$($pkg.version), PLUGIN_VERSION=$($pluginVersion.Groups[1].Value)"
+            exit 1
+          }
           $changelog = Get-Content -Raw CHANGELOG.md
           $latest = [regex]::Match($changelog, '(?m)^## \[([^\]]+)\]')
           if (-not $latest.Success -or $latest.Groups[1].Value -ne $pkg.version) {
@@ -77,7 +83,7 @@ jobs:
             Write-Error "SECURITY.md does not list $series.x (current) as supported"
             exit 1
           }
-          Write-Host "Version $($pkg.version) is consistent across package.json, SERVER_VERSION, CHANGELOG.md, README files, INSTALL and SECURITY."
+          Write-Host "Version $($pkg.version) is consistent across package.json, SERVER_VERSION, PLUGIN_VERSION, CHANGELOG.md, README files, INSTALL and SECURITY."
 
       - name: Verify bundled es.exe SHA-256
         shell: pwsh

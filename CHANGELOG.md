@@ -6,6 +6,43 @@ This project follows [Semantic Versioning](https://semver.org/). Versions are re
 published from `v1.3.0` onward; npm packages are not published yet, and `private: true` keeps the
 package off npm.
 
+## [1.7.0] — 2027-01-03
+
+### Added
+
+- **Update progress and cancellation**: update actions now publish a live job snapshot through
+  `update-progress` (phase, channel, downloaded/total bytes, cancelability). The card polls it
+  while an update is running, shows phase-specific text and byte progress, and offers **Cancel
+  update**. `cancel-update` aborts the active download or terminates the active winget process
+  tree; a cancelled update leaves the previous files untouched. Cancellation is local-only while
+  progress is readable remotely.
+- **Stable ↔ Beta switching**: `checkUpdates` reports `currentNewer` for each Everything channel,
+  and `updateEverything` accepts an explicit `allowDowngrade` flag. The card shows **Switch to
+  1.4.x** when the current version is newer, warns that an older version will be reinstalled, skips
+  winget, verifies the official installer SHA-256 and reports the switched version.
+- **Plugin self-version check**: `checkUpdates` also reads this plugin's latest GitHub Release and
+  returns `plugin: { currentVersion, latestVersion, updateAvailable, releaseUrl, error }`. The
+  update section shows a Plugin row with a release link and a note that the plugin itself is
+  reinstalled/reloaded from Plugins; `es.exe` and Everything continue updating independently.
+- **Host version constants**: `PLUGIN_VERSION` in `index.js` is now checked by CI alongside
+  `package.json`, `SERVER_VERSION` and the changelog. All new UI text is localized in the eight DSH
+  built-in languages.
+
+### Changed
+
+- Update downloads accept an abort signal and report byte progress; `runCommand` accepts an abort
+  signal and child hook so winget can be cancelled reliably. `runWingetCompat` stops retrying when
+  cancelled.
+- `downloadReleaseBuffer`, ES installer download and Everything installer download propagate the
+  active job's signal and progress. The GitHub proxy is also used for plugin release discovery.
+- README, INSTALL and SECURITY document progress/cancel, channel switching and the plugin version
+  row.
+
+### Fixed
+
+- Cancelling during metadata, download, verification or winget never overwrites the previous
+  `es.exe` or launches an unverified Everything installer.
+
 ## [1.6.1] — 2027-01-03
 
 ### Fixed
@@ -223,6 +260,7 @@ package off npm.
 - `1.0.0` and `1.1.0` were internal development iterations and were never released under
   separate versions; the first versioned commit in this repository is `1.2.0`.
 
+[1.7.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.7.0
 [1.6.1]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.6.1
 [1.6.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.6.0
 [1.5.0]: https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.5.0

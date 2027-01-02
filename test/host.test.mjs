@@ -18,6 +18,7 @@ import { extractZipEntry } from '../lib/zip.mjs';
 import {
   ES_LATEST_URL as SOURCE_ES_LATEST_URL,
   ES_RELEASE_PAGE_URL,
+  PLUGIN_RELEASES_URL,
   getLatestEsRelease,
   normalizeGhProxies,
   parseEverythingDownloads,
@@ -25,8 +26,11 @@ import {
   sha256Hex,
 } from '../lib/update-sources.mjs';
 import {
+  PLUGIN_VERSION,
+  cancelActiveUpdate,
   checkUpdates,
   compareVersions,
+  getUpdateProgress,
   cleanOutput,
   esPathInfo,
   expandEnvVariables,
@@ -608,6 +612,7 @@ test('checkUpdates reports latest official es.exe and stable/beta Everything rel
   const betaHash = 'b'.repeat(64);
   const { fetchImpl, calls } = mockFetch({
     [ES_RELEASE_URL]: jsonReply({ tag_name: '1.1.1.40', assets: [{ name: 'ES-1.1.1.40.x64.zip', size: esZip.length, url: 'https://api.github.com/repos/voidtools/ES/releases/assets/1', browser_download_url: 'https://github.com/voidtools/ES/releases/download/1.1.1.40/ES-1.1.1.40.x64.zip', digest: 'sha256:' + sha256Hex(esZip) }] }),
+    [PLUGIN_RELEASES_URL]: jsonReply({ tag_name: 'v9.9.9', html_url: 'https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v9.9.9' }),
     [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
     'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(`${stableHash} *Everything-1.4.1.1032.x64-Setup.exe\n`),
     'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${betaHash} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
@@ -627,6 +632,13 @@ test('checkUpdates reports latest official es.exe and stable/beta Everything rel
   assert.equal(result.everything.beta.sha256, betaHash);
   assert.equal(result.everything.beta.updateAvailable, false);
   assert.equal(result.everything.beta.fileName, 'Everything-1.5.0.1427b.x64-Setup.exe');
+  assert.equal(result.everything.stable.currentNewer, true);
+  assert.equal(result.everything.beta.currentNewer, false);
+  assert.equal(result.plugin.currentVersion, PLUGIN_VERSION);
+  assert.equal(result.plugin.latestVersion, '9.9.9');
+  assert.equal(result.plugin.updateAvailable, true);
+  assert.equal(result.plugin.releaseUrl, 'https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v9.9.9');
+  assert.equal(result.plugin.error, null);
   assert.deepEqual(result.errors, []);
   const firstCount = calls.length;
   const cached = await checkUpdates({ fetchImpl, status: async () => status, run, arch: 'x64', env: { SystemRoot: 'C:\\Windows' }, exists: () => true });
@@ -639,6 +651,7 @@ test('checkUpdates keeps partial results when one official source fails', async 
   resetHostCaches();
   const { fetchImpl } = mockFetch({
     [ES_RELEASE_URL]: new Error('GitHub unreachable'),
+    [PLUGIN_RELEASES_URL]: jsonReply({ tag_name: 'v' + PLUGIN_VERSION }),
     [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
     'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(''),
     'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(''),
@@ -925,6 +938,102 @@ test('updateEs downloads the release asset through the configured GitHub proxy',
     assert.deepEqual(readFileSync(managed), exe);
     assert.equal(calls.length, 2);
     assert.ok(calls.every((call) => call.url.startsWith(proxy)), 'both metadata and asset use the proxy first');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('updateEverything switches to older stable only with allowDowngrade and skips winget', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-downgrade-'));
+  const installer = Buffer.from('stable-installer-bytes');
+  const stableUrl = 'https://www.voidtools.com/Everything-1.4.1.1032.x64-Setup.exe';
+  const { fetchImpl } = mockFetch({
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(`${sha256Hex(installer)} *Everything-1.4.1.1032.x64-Setup.exe\n`),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(''),
+    [stableUrl]: bufferReply(installer),
+  });
+  const status = async () => ({
+    platform: 'win32', installed: true, running: true, wingetPath: 'C:\\winget.exe',
+    exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1427b',
+    esVersion: '1.1.1.40', esSource: 'managed',
+  });
+  let wingetCalls = 0;
+  const launches = [];
+  const run = async (program, args) => {
+    if (program === 'C:\\winget.exe') { wingetCalls += 1; return runSuccess(''); }
+    if (args.includes('-Command')) return runSuccess('1.5.0.1427b');
+    throw new Error('unexpected run: ' + program);
+  };
+  const launch = async (file) => { launches.push(file); return { ok: true }; };
+  try {
+    const blocked = await updateEverything({ fetchImpl, status, run, channel: 'stable', arch: 'x64', downloadDir: dir, launch });
+    assert.equal(blocked.ok, true);
+    assert.equal(blocked.alreadyLatest, true);
+    assert.equal(blocked.currentNewer, true);
+    assert.equal(wingetCalls, 0);
+    assert.equal(launches.length, 0);
+    const switched = await updateEverything({ fetchImpl, status, run, channel: 'stable', arch: 'x64', downloadDir: dir, launch, allowDowngrade: true });
+    assert.equal(switched.ok, true);
+    assert.equal(switched.launched, true);
+    assert.equal(switched.downgraded, true);
+    assert.equal(switched.version, '1.4.1.1032');
+    assert.equal(wingetCalls, 0, 'a downgrade cannot use winget upgrade');
+    assert.equal(launches.length, 1);
+    assert.deepEqual(readFileSync(switched.path), installer);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    resetHostCaches();
+  }
+});
+
+test('update progress reports the active phase and cancel aborts the installer download', async () => {
+  resetHostCaches();
+  const dir = mkdtempSync(join(tmpdir(), 'everything-cancel-'));
+  const installerUrl = 'https://www.voidtools.com/Everything-1.5.0.1427b.x64-Setup.exe';
+  let installerStarted = false;
+  const { fetchImpl } = mockFetch({
+    [DOWNLOADS_URL]: bufferReply(SAMPLE_HTML),
+    'https://www.voidtools.com/Everything-1.4.1.1032.sha256': bufferReply(''),
+    'https://www.voidtools.com/Everything-1.5.0.1427b.sha256': bufferReply(`${'d'.repeat(64)} *Everything-1.5.0.1427b.x64-Setup.exe\n`),
+    [installerUrl]: (url, init) => {
+      installerStarted = true;
+      return new Promise((resolve, reject) => {
+        const onAbort = () => { const error = new Error('aborted'); error.name = 'AbortError'; reject(error); };
+        if (init && init.signal && init.signal.aborted) onAbort();
+        else if (init && init.signal) init.signal.addEventListener('abort', onAbort, { once: true });
+      });
+    },
+  });
+  const status = async () => ({
+    platform: 'win32', installed: true, running: true, wingetPath: null,
+    exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1423b',
+    esVersion: '1.1.1.40', esSource: 'managed',
+  });
+  const launches = [];
+  try {
+    const pending = updateEverything({ fetchImpl, status, channel: 'beta', arch: 'x64', downloadDir: dir, launch: async (file) => { launches.push(file); return { ok: true }; } });
+    for (let attempt = 0; attempt < 200 && !installerStarted; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(installerStarted, true);
+    const progress = getUpdateProgress();
+    assert.equal(progress.active, true);
+    assert.equal(progress.job.action, 'update-everything');
+    assert.equal(progress.job.channel, 'beta');
+    assert.equal(progress.job.phase, 'downloading');
+    assert.equal(progress.job.canCancel, true);
+    const cancelled = cancelActiveUpdate();
+    assert.equal(cancelled.ok, true);
+    const result = await pending;
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'cancelled');
+    assert.equal(launches.length, 0);
+    assert.equal(getUpdateProgress().active, false);
+    assert.equal(getUpdateProgress().job, null);
+    assert.equal(cancelActiveUpdate().code, 'no-active-update');
   } finally {
     rmSync(dir, { recursive: true, force: true });
     resetHostCaches();

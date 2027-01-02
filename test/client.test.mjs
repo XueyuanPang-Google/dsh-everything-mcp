@@ -1097,3 +1097,109 @@ test('an outdated Host returning invalid-action explains how to reload the plugi
     restoreGlobals();
   }
 });
+
+test('update progress shows phase and bytes and cancel sends cancel-update', async () => {
+  const updateDeferred = deferred();
+  const actionCalls = [];
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1423b', esVersion: '1.1.1.40', esSource: 'managed' };
+  const rt = createRuntime((call) => {
+    const payload = JSON.parse(call.init.body);
+    actionCalls.push(payload);
+    if (call.action === 'status') return Promise.resolve(jsonResponse(runningStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(makeUpdateInfo('1.5.0.1423b', '1.1.1.40', 'managed')));
+    if (call.action === 'update-progress') return Promise.resolve(jsonResponse({ ok: true, active: true, job: { id: 1, action: 'update-everything', channel: 'beta', phase: 'downloading', receivedBytes: 1024, totalBytes: 2048, startedAt: 1, cancelRequested: false, canCancel: true } }));
+    if (call.action === 'update-everything') return updateDeferred.promise;
+    if (call.action === 'cancel-update') return Promise.resolve(jsonResponse({ ok: true, cancelling: true }));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    click(buttonByText(rt.rootTree, 'Update to 1.5.0.1427b'));
+    await flush(rt);
+    click(buttonByText(rt.rootTree, 'Confirm update'));
+    await flush(rt);
+    const progress = allNodes(rt.rootTree, (node) => String(node.props.className || '').includes('everything-ui-progress'))[0];
+    assert.match(textOf(progress), /Downloading… 1\.0 KB \/ 2\.0 KB/);
+    const cancel = buttonByText(rt.rootTree, 'Cancel update');
+    assert.ok(cancel);
+    click(cancel);
+    await flush(rt);
+    assert.ok(actionCalls.some((call) => call.action === 'cancel-update'));
+    updateDeferred.resolve(jsonResponse({ ok: false, code: 'cancelled', message: 'The update was cancelled.' }));
+    await flush(rt);
+    const title = allNodes(rt.rootTree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0];
+    assert.equal(textOf(title), 'The update was cancelled.');
+    assert.equal(buttonByText(rt.rootTree, 'Cancel update'), null);
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});
+
+test('switching from beta to stable sends allowDowngrade and uses switch wording', async () => {
+  const actionCalls = [];
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1427b', esVersion: '1.1.1.40', esSource: 'managed' };
+  const updates = makeUpdateInfo('1.5.0.1427b', '1.1.1.40', 'managed');
+  updates.everything.stable = { ...updates.everything.stable, updateAvailable: false, currentNewer: true };
+  updates.everything.beta = { ...updates.everything.beta, updateAvailable: false, currentNewer: false };
+  const rt = createRuntime((call) => {
+    const payload = JSON.parse(call.init.body);
+    actionCalls.push(payload);
+    if (call.action === 'status') return Promise.resolve(jsonResponse(runningStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(updates));
+    if (call.action === 'update-everything') {
+      return Promise.resolve(jsonResponse({ ok: true, launched: true, downgraded: true, method: 'installer', version: '1.4.1.1032', channel: 'stable', path: 'C:\\Downloads\\Everything\\Updates\\Everything-1.4.1.1032.x64-Setup.exe', status: runningStatus }));
+    }
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    const switchButton = buttonByText(rt.rootTree, 'Switch to 1.4.1.1032');
+    assert.ok(switchButton);
+    click(switchButton);
+    await flush(rt);
+    const region = allNodes(rt.rootTree, (node) => node.type === 'div' && node.props.role === 'region')[0];
+    assert.match(textOf(region), /reinstalls an older version/);
+    assert.ok(buttonByText(rt.rootTree, 'Switch version'));
+    click(buttonByText(rt.rootTree, 'Switch version'));
+    await flush(rt);
+    const sent = actionCalls.find((call) => call.action === 'update-everything');
+    assert.equal(sent.channel, 'stable');
+    assert.equal(sent.allowDowngrade, true);
+    const title = allNodes(rt.rootTree, (node) => node.type === 'p' && String(node.props.className || '').includes('everything-ui-result-title'))[0];
+    assert.equal(textOf(title), 'Everything was switched to 1.4.1.1032.');
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});
+
+test('plugin row shows a newer release with a release link', async () => {
+  const runningStatus = { ...missingStatus, installed: true, running: true, exePath: 'C:\\Program Files\\Everything\\Everything.exe', everythingVersion: '1.5.0.1427b', esVersion: '1.1.1.40', esSource: 'managed' };
+  const updates = makeUpdateInfo('1.5.0.1427b', '1.1.1.40', 'managed');
+  updates.plugin = { currentVersion: '1.7.0', latestVersion: '1.8.0', updateAvailable: true, releaseUrl: 'https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.8.0', error: null };
+  const rt = createRuntime((call) => {
+    if (call.action === 'status') return Promise.resolve(jsonResponse(runningStatus));
+    if (call.action === 'updates') return Promise.resolve(jsonResponse(updates));
+    return Promise.resolve(jsonResponse({ ok: false, code: 'invalid-action', message: 'Unknown action.' }, 400));
+  });
+  const restoreGlobals = withGlobals(rt);
+  try {
+    rt.mount(registeredComponent, { t: tFor('en') });
+    await flush(rt);
+    const tree = rt.rootTree;
+    const updatesNode = allNodes(tree, (node) => String(node.props.className || '').includes('everything-ui-updates'))[0];
+    assert.match(textOf(updatesNode), /PluginCurrent: 1\.7\.0Latest: 1\.8\.0Version 1\.8\.0 is available/);
+    assert.match(textOf(updatesNode), /reinstall it from the Plugins page/);
+    const link = allNodes(updatesNode, (node) => node.type === 'a' && textOf(node) === 'Open release')[0];
+    assert.ok(link);
+    assert.equal(link.props.href, 'https://github.com/XueyuanPang-Google/dsh-everything-mcp/releases/tag/v1.8.0');
+  } finally {
+    rt.unmount();
+    restoreGlobals();
+  }
+});

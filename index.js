@@ -9,7 +9,7 @@ import { systemTool, terminateProcessTree } from './lib/system-tool.mjs';
 import { cleanOutput, firstLine } from './lib/text.mjs';
 import { compareVersions } from './lib/versions.mjs';
 import { extractZipEntry } from './lib/zip.mjs';
-import { downloadBuffer, getEverythingCatalog, getLatestEsRelease, normalizeGhProxies, proxyUrl, resetUpdateCaches, sha256Hex } from './lib/update-sources.mjs';
+import { downloadBuffer, getEverythingCatalog, getLatestEsRelease, getLatestPluginRelease, normalizeGhProxies, proxyUrl, resetUpdateCaches, sha256Hex } from './lib/update-sources.mjs';
 
 export { pathSearchDirs } from './lib/everything-paths.mjs';
 export { cleanOutput };
@@ -56,7 +56,7 @@ export function resetHostCaches() {
   resetUpdateCaches();
 }
 
-const ACTIONS = new Set(['status', 'install', 'download', 'start', 'updates', 'update-es', 'reset-es', 'update-everything']);
+const ACTIONS = new Set(['status', 'install', 'download', 'start', 'updates', 'update-progress', 'cancel-update', 'update-es', 'reset-es', 'update-everything']);
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -117,8 +117,12 @@ function redactStatus(status) {
   return safe;
 }
 
-function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {}) {
+function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000, signal, onChild } = {}) {
   return new Promise((resolve) => {
+    if (signal && signal.aborted) {
+      resolve({ ok: false, code: null, stdout: '', stderr: '', failure: 'cancelled' });
+      return;
+    }
     let child;
     try {
       child = spawn(program, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -126,16 +130,25 @@ function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {
       resolve({ ok: false, code: null, stdout: '', stderr: '', failure: String(error?.message ?? error) });
       return;
     }
+    if (typeof onChild === 'function') {
+      try { onChild(child); } catch { /* ignore */ }
+    }
     let stdout = '';
     let stderr = '';
     let settled = false;
     let timedOut = false;
+    let cancelled = false;
     let forceTimer = null;
+    const onAbort = () => {
+      cancelled = true;
+      terminate('cancelled');
+    };
     const finish = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (forceTimer !== null) clearTimeout(forceTimer);
+      if (signal) signal.removeEventListener('abort', onAbort);
       resolve(result);
     };
     const terminate = (failure) => {
@@ -146,6 +159,7 @@ function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {
         forceTimer = setTimeout(() => finish({ ok: false, code: null, stdout, stderr, failure }), 2000);
       }
     };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
     const timer = setTimeout(() => {
       timedOut = true;
       terminate(`timed out after ${timeoutMs} ms`);
@@ -165,12 +179,12 @@ function runCommand(program, args, { timeoutMs = 30000, maxOutput = 200000 } = {
     child.on('error', (error) => finish({
       ok: false, code: null, stdout, stderr, failure: String(error?.message ?? error),
     }));
-    child.on('close', (code, signal) => finish({
-      ok: code === 0 && !timedOut,
+    child.on('close', (code, closeSignal) => finish({
+      ok: code === 0 && !timedOut && !cancelled,
       code,
       stdout,
       stderr,
-      failure: timedOut ? `timed out after ${timeoutMs} ms` : signal ? `terminated (${signal})` : undefined,
+      failure: cancelled ? 'cancelled' : timedOut ? `timed out after ${timeoutMs} ms` : closeSignal ? `terminated (${closeSignal})` : undefined,
     }));
   });
 }
@@ -324,6 +338,78 @@ export async function readInstalledEverythingVersion(status, deps = {}) {
 }
 
 let busyAction = null;
+let updateJob = null;
+let updateJobSeq = 0;
+
+/** Version of the Host plugin, kept in sync with package.json and SERVER_VERSION. */
+export const PLUGIN_VERSION = '1.7.0';
+
+function beginUpdateJob(action, channel = null) {
+  const job = {
+    id: ++updateJobSeq,
+    action,
+    channel,
+    phase: 'checking',
+    receivedBytes: 0,
+    totalBytes: null,
+    startedAt: Date.now(),
+    cancelRequested: false,
+    controller: typeof AbortController === 'function' ? new AbortController() : null,
+    child: null,
+  };
+  updateJob = job;
+  return job;
+}
+
+function finishUpdateJob(job) {
+  if (updateJob === job) updateJob = null;
+}
+
+function setUpdatePhase(job, phase) {
+  if (job && updateJob === job) job.phase = phase;
+}
+
+function setUpdateProgress(job, receivedBytes, totalBytes) {
+  if (!job || updateJob !== job) return;
+  job.receivedBytes = Number.isFinite(receivedBytes) ? receivedBytes : 0;
+  job.totalBytes = Number.isFinite(totalBytes) && totalBytes > 0 ? totalBytes : null;
+}
+
+function publicUpdateJob(job) {
+  if (!job) return null;
+  return {
+    id: job.id,
+    action: job.action,
+    channel: job.channel,
+    phase: job.phase,
+    receivedBytes: job.receivedBytes,
+    totalBytes: job.totalBytes,
+    startedAt: job.startedAt,
+    cancelRequested: job.cancelRequested,
+    canCancel: job.phase !== 'launching' && job.phase !== 'launched',
+  };
+}
+
+/** Snapshot of the currently running update task, if any. */
+export function getUpdateProgress() {
+  return { ok: true, active: Boolean(updateJob), job: publicUpdateJob(updateJob) };
+}
+
+/** Request cancellation of the active update task. */
+export function cancelActiveUpdate() {
+  if (!updateJob) return { ok: false, code: 'no-active-update', message: 'No update is currently running.' };
+  const job = updateJob;
+  job.cancelRequested = true;
+  try { job.controller?.abort(); } catch { /* ignore */ }
+  if (job.child) {
+    try { terminateProcessTree(job.child); } catch { /* ignore */ }
+  }
+  return { ok: true, cancelling: true, job: publicUpdateJob(job) };
+}
+
+function cancelledUpdateResult(status) {
+  return { ok: false, code: 'cancelled', message: 'The update was cancelled.', status };
+}
 
 function presentStatus(snapshot) {
   return { ...snapshot, busy: busyAction };
@@ -455,6 +541,7 @@ export async function runWingetCompat(run, program, baseArgs, optionalFlags = []
     attempts.push({ ok: Boolean(result.ok), code: result.code ?? null, flags: [...usedFlags] });
     lastResult = result;
     if (result.ok || count === 0) break;
+    if (result.failure === 'cancelled' || (runOptions.signal && runOptions.signal.aborted)) break;
     const diagnostic = `${result.stdout ?? ''}\n${result.stderr ?? ''}\n${result.failure ?? ''}`;
     if (!isUnsupportedWingetFlagOutput(diagnostic)) break;
   }
@@ -628,7 +715,7 @@ const WINGET_UPGRADE_BASE_ARGS = [
 ];
 
 /** Download a release, verifying its SHA-256 when the source provides one. */
-async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes, proxies = [] } = {}) {
+async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes, proxies = [], signal, onProgress } = {}) {
   const candidates = [];
   if (release.url) {
     for (const prefix of proxies) candidates.push({ url: proxyUrl(prefix, release.url), headers: {} });
@@ -638,7 +725,8 @@ async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DO
   let lastError = null;
   for (const candidate of candidates) {
     try {
-      const buffer = await downloadBuffer(candidate.url, { fetchImpl, headers: candidate.headers, timeoutMs, maxBytes });
+      if (signal && signal.aborted) { const cancelled = new Error('The update was cancelled.'); cancelled.code = 'cancelled'; throw cancelled; }
+      const buffer = await downloadBuffer(candidate.url, { fetchImpl, headers: candidate.headers, timeoutMs, maxBytes, signal, onProgress });
       if (release.sha256) {
         const actual = sha256Hex(buffer);
         if (actual !== release.sha256) {
@@ -650,7 +738,7 @@ async function downloadReleaseBuffer(release, { fetchImpl, timeoutMs = UPDATE_DO
       return buffer;
     } catch (error) {
       lastError = error;
-      if (error && error.code === 'update-checksum') throw error;
+      if (error && (error.code === 'update-checksum' || error.code === 'cancelled')) throw error;
     }
   }
   const error = new Error(lastError ? String(lastError.message ?? lastError) : 'No download URL is available for this release.');
@@ -692,10 +780,11 @@ export async function checkUpdates(options = {}) {
   const status = await statusFn({ fresh: true });
   const refresh = options.refresh === true;
   if (refresh) fileVersionCache = null;
-  const [esResult, catalogResult, currentResult] = await Promise.allSettled([
+  const [esResult, catalogResult, currentResult, pluginResult] = await Promise.allSettled([
     getLatestEsRelease({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now, env: options.env, proxies: options.proxies }),
     getEverythingCatalog({ refresh, fetchImpl: options.fetchImpl, arch: options.arch, now: options.now }),
     readInstalledEverythingVersion(status, { run: options.run, env: options.env, exists: options.exists, now: options.now, preferFileVersion: Boolean(status && status.exePath) }),
+    getLatestPluginRelease({ refresh, fetchImpl: options.fetchImpl, now: options.now, env: options.env, proxies: options.proxies }),
   ]);
   const errors = [];
   const es = {
@@ -731,14 +820,31 @@ export async function checkUpdates(options = {}) {
         url: release.url,
         sha256: release.sha256 ?? null,
         updateAvailable: Boolean(release.version && (!everything.currentVersion || compareVersions(release.version, everything.currentVersion) > 0)),
+        currentNewer: Boolean(everything.currentVersion && release.version && compareVersions(release.version, everything.currentVersion) < 0),
       };
     }
   } else {
     everything.error = String(catalogResult.reason?.message ?? catalogResult.reason);
     errors.push('everything: ' + everything.error);
   }
+  const plugin = {
+    currentVersion: PLUGIN_VERSION,
+    latestVersion: null,
+    updateAvailable: false,
+    releaseUrl: null,
+    error: null,
+  };
+  if (pluginResult.status === 'fulfilled') {
+    const latest = pluginResult.value;
+    plugin.latestVersion = latest.version;
+    plugin.releaseUrl = latest.releaseUrl;
+    plugin.updateAvailable = Boolean(latest.version && compareVersions(latest.version, PLUGIN_VERSION) > 0);
+  } else {
+    plugin.error = String(pluginResult.reason?.message ?? pluginResult.reason);
+    errors.push('plugin: ' + plugin.error);
+  }
   const now = options.now ?? Date.now;
-  return { ok: true, checkedAt: new Date(now()).toISOString(), es, everything, errors };
+  return { ok: true, checkedAt: new Date(now()).toISOString(), es, everything, plugin, errors };
 }
 
 /** Download, verify and install a newer official es.exe into the managed app-data location. */
@@ -757,21 +863,29 @@ export async function updateEs(deps = {}) {
     return { ok: false, code: 'unsupported', message: 'No local app-data directory is available for es.exe updates.', status };
   }
   const proxies = normalizeGhProxies(deps.env ?? process.env);
-  let latest;
-  try {
-    latest = await getLatestEsRelease({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch, proxies });
-  } catch (error) {
-    return { ...failureFrom(error, 'release-unavailable'), status };
-  }
-  if (status.esVersion && compareVersions(latest.version, status.esVersion) <= 0) {
-    return { ok: true, alreadyLatest: true, version: status.esVersion, status };
-  }
   return withBusy('update-es', async () => {
+    const job = beginUpdateJob('update-es');
+    const signal = job.controller ? job.controller.signal : undefined;
     const tempPath = `${managed}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const freshStatus = async () => { try { return await statusFn({ fresh: true }); } catch { return status; } };
     try {
+      let latest;
+      try {
+        latest = await getLatestEsRelease({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch, proxies });
+      } catch (error) {
+        return { ...failureFrom(error, 'release-unavailable'), status };
+      }
+      if (signal && signal.aborted) return cancelledUpdateResult(status);
+      if (status.esVersion && compareVersions(latest.version, status.esVersion) <= 0) {
+        return { ok: true, alreadyLatest: true, version: status.esVersion, status };
+      }
+      setUpdatePhase(job, 'downloading');
       const archive = await downloadReleaseBuffer(latest, {
-        fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: ES_ARCHIVE_MAX_BYTES, proxies,
+        fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: ES_ARCHIVE_MAX_BYTES, proxies, signal,
+        onProgress: (received, total) => setUpdateProgress(job, received, total),
       });
+      if (signal && signal.aborted) return cancelledUpdateResult(status);
+      setUpdatePhase(job, 'verifying');
       let executable;
       try {
         executable = extractZipEntry(archive, 'es.exe');
@@ -783,7 +897,11 @@ export async function updateEs(deps = {}) {
       }
       await mkdir(path.dirname(managed), { recursive: true });
       await writeFile(tempPath, executable);
-      const versionResult = await (deps.run ?? runCommand)(tempPath, ['-version'], { timeoutMs: 8000 });
+      const versionResult = await (deps.run ?? runCommand)(tempPath, ['-version'], { timeoutMs: 8000, signal });
+      if (signal && signal.aborted) {
+        await rm(tempPath, { force: true }).catch(() => {});
+        return cancelledUpdateResult(status);
+      }
       const reported = versionResult.ok ? firstLine(versionResult.stdout) : null;
       if (!reported || compareVersions(reported, latest.version) !== 0) {
         await rm(tempPath, { force: true }).catch(() => {});
@@ -792,16 +910,23 @@ export async function updateEs(deps = {}) {
           message: `The downloaded es.exe reported ${reported ?? 'no version'}, expected ${latest.version}.`, status,
         };
       }
+      setUpdatePhase(job, 'installing');
+      if (signal && signal.aborted) {
+        await rm(tempPath, { force: true }).catch(() => {});
+        return cancelledUpdateResult(status);
+      }
       await rename(tempPath, managed);
       fileVersionCache = null;
-      const after = await statusFn({ fresh: true });
+      const after = await freshStatus();
       return { ok: true, version: latest.version, path: managed, status: after };
     } catch (error) {
       await rm(tempPath, { force: true }).catch(() => {});
+      const after = await freshStatus();
+      if ((signal && signal.aborted) || (error && error.code === 'cancelled')) return cancelledUpdateResult(after);
       const failure = failureFrom(error, 'update-es-failed');
-      let after;
-      try { after = await statusFn({ fresh: true }); } catch { after = undefined; }
       return { ...failure, status: after };
+    } finally {
+      finishUpdateJob(job);
     }
   });
 }
@@ -830,62 +955,82 @@ export async function updateEverything(deps = {}) {
   if (platform !== 'win32') {
     return { ok: false, code: 'unsupported', message: 'Everything can only be updated on Windows.', status };
   }
-  let catalog;
-  try {
-    catalog = await getEverythingCatalog({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch });
-  } catch (error) {
-    return { ...failureFrom(error, 'release-unavailable'), status };
-  }
-  const target = catalog?.[channel];
-  if (!target) {
-    return { ok: false, code: 'release-unavailable', message: `No ${channel} installer is available for this architecture.`, status };
-  }
-  const current = await readInstalledEverythingVersion(status, { run: deps.run, env: deps.env, exists: deps.exists });
-  if (current && compareVersions(target.version, current) <= 0) {
-    return { ok: true, alreadyLatest: true, version: current, channel, status };
-  }
   return withBusy('update-everything', async () => {
+    const job = beginUpdateJob('update-everything', channel);
+    const signal = job.controller ? job.controller.signal : undefined;
+    const freshStatus = async () => { try { return await statusFn({ fresh: true }); } catch { return status; } };
     let wingetOutput = '';
     let wingetExitCode = null;
-    if (channel === 'stable' && deps.method !== 'installer' && status.wingetPath) {
-      const outcome = await runWingetCompat(
-        deps.run ?? runCommand, status.wingetPath, WINGET_UPGRADE_BASE_ARGS, WINGET_INSTALL_OPTIONAL_FLAGS, { timeoutMs: 300000 },
-      );
-      wingetOutput = cleanOutput(`${outcome.stdout ?? ''}\n${outcome.stderr ?? ''}`).slice(-3000);
-      wingetExitCode = outcome.code ?? null;
-      if (outcome.ok) {
-        fileVersionCache = null;
-        const after = await statusFn({ fresh: true });
-        const installed = await readInstalledEverythingVersion(after, { run: deps.run, env: deps.env, exists: deps.exists, preferFileVersion: true });
-        if (installed && compareVersions(installed, target.version) >= 0) {
-          return {
-            ok: true, method: 'winget', version: installed, channel, status: after,
-            output: wingetOutput, exitCode: wingetExitCode,
-          };
-        }
-        status = after;
-      }
-    }
-    if (!target.sha256) {
-      return {
-        ok: false, code: 'update-checksum',
-        message: 'The official SHA-256 checksum for this installer is unavailable; refusing to launch it.',
-        status, output: wingetOutput, exitCode: wingetExitCode,
-      };
-    }
     try {
+      let catalog;
+      try {
+        catalog = await getEverythingCatalog({ refresh: deps.refresh === true, fetchImpl: deps.fetchImpl, arch: deps.arch });
+      } catch (error) {
+        return { ...failureFrom(error, 'release-unavailable'), status };
+      }
+      if (signal && signal.aborted) return cancelledUpdateResult(status);
+      const target = catalog?.[channel];
+      if (!target) {
+        return { ok: false, code: 'release-unavailable', message: `No ${channel} installer is available for this architecture.`, status };
+      }
+      const current = await readInstalledEverythingVersion(status, { run: deps.run, env: deps.env, exists: deps.exists });
+      if (current) {
+        const comparison = compareVersions(target.version, current);
+        if (comparison === 0) {
+          return { ok: true, alreadyLatest: true, version: current, channel, status };
+        }
+        if (comparison < 0 && deps.allowDowngrade !== true) {
+          return { ok: true, alreadyLatest: true, currentNewer: true, version: current, channel, status };
+        }
+      }
+      const downgrade = Boolean(current && compareVersions(target.version, current) < 0);
+      if (channel === 'stable' && !downgrade && deps.method !== 'installer' && status.wingetPath) {
+        setUpdatePhase(job, 'winget');
+        const outcome = await runWingetCompat(
+          deps.run ?? runCommand, status.wingetPath, WINGET_UPGRADE_BASE_ARGS, WINGET_INSTALL_OPTIONAL_FLAGS,
+          { timeoutMs: 300000, signal, onChild: (child) => { job.child = child; } },
+        );
+        job.child = null;
+        if ((signal && signal.aborted) || outcome.failure === 'cancelled') return cancelledUpdateResult(status);
+        wingetOutput = cleanOutput(`${outcome.stdout ?? ''}\n${outcome.stderr ?? ''}`).slice(-3000);
+        wingetExitCode = outcome.code ?? null;
+        if (outcome.ok) {
+          fileVersionCache = null;
+          const after = await freshStatus();
+          const installed = await readInstalledEverythingVersion(after, { run: deps.run, env: deps.env, exists: deps.exists, preferFileVersion: true });
+          if (installed && compareVersions(installed, target.version) >= 0) {
+            return {
+              ok: true, method: 'winget', version: installed, channel, status: after,
+              output: wingetOutput, exitCode: wingetExitCode,
+            };
+          }
+          status = after;
+        }
+      }
+      if (signal && signal.aborted) return cancelledUpdateResult(status);
+      if (!target.sha256) {
+        return {
+          ok: false, code: 'update-checksum',
+          message: 'The official SHA-256 checksum for this installer is unavailable; refusing to launch it.',
+          status, output: wingetOutput, exitCode: wingetExitCode,
+        };
+      }
       const downloadDir = deps.downloadDir ?? await resolveDownloadDir({ env: deps.env, platform, run: deps.run ?? runCommand, exists: deps.exists });
       const updateDir = path.join(downloadDir, 'Updates');
       const targetPath = path.join(updateDir, target.fileName);
       if (!(await fileMatchesSha256(targetPath, target.sha256))) {
+        setUpdatePhase(job, 'downloading');
         let buffer;
         try {
           buffer = await downloadBuffer(target.url, {
-            fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: EVERYTHING_INSTALLER_MAX_BYTES,
+            fetchImpl: deps.fetchImpl, timeoutMs: UPDATE_DOWNLOAD_TIMEOUT_MS, maxBytes: EVERYTHING_INSTALLER_MAX_BYTES, signal,
+            onProgress: (received, total) => setUpdateProgress(job, received, total),
           });
         } catch (error) {
+          if ((signal && signal.aborted) || (error && error.code === 'cancelled')) return cancelledUpdateResult(await freshStatus());
           return { ...failureFrom(error, 'update-download'), status, output: wingetOutput, exitCode: wingetExitCode };
         }
+        if (signal && signal.aborted) return cancelledUpdateResult(status);
         const actual = sha256Hex(buffer);
         if (actual !== target.sha256) {
           return {
@@ -894,8 +1039,11 @@ export async function updateEverything(deps = {}) {
             status, output: wingetOutput, exitCode: wingetExitCode,
           };
         }
+        setUpdatePhase(job, 'verifying');
         await writeFileAtomic(targetPath, buffer);
       }
+      if (signal && signal.aborted) return cancelledUpdateResult(status);
+      setUpdatePhase(job, 'launching');
       const launch = deps.launch ?? launchDetached;
       const launched = await launch(targetPath);
       if (!launched || !launched.ok) {
@@ -905,14 +1053,17 @@ export async function updateEverything(deps = {}) {
           status, output: wingetOutput, exitCode: wingetExitCode,
         };
       }
-      let after;
-      try { after = await statusFn({ fresh: true }); } catch { after = status; }
+      setUpdatePhase(job, 'launched');
+      const after = await freshStatus();
       return {
-        ok: true, launched: true, method: 'installer', version: target.version, channel,
+        ok: true, launched: true, method: 'installer', version: target.version, channel, downgraded: downgrade,
         path: targetPath, downloadDir: updateDir, status: after,
       };
     } catch (error) {
+      if ((signal && signal.aborted) || (error && error.code === 'cancelled')) return cancelledUpdateResult(await freshStatus());
       return { ...failureFrom(error, 'update-everything-failed'), status, output: wingetOutput, exitCode: wingetExitCode };
+    } finally {
+      finishUpdateJob(job);
     }
   });
 }
@@ -922,9 +1073,11 @@ export async function handleAction(action, payload = {}, options = {}) {
   if (action === 'download') return downloadEverything();
   if (action === 'start') return startEverything();
   if (action === 'updates') return checkUpdates({ refresh: options.local === true && payload?.refresh === true });
+  if (action === 'update-progress') return getUpdateProgress();
+  if (action === 'cancel-update') return cancelActiveUpdate();
   if (action === 'update-es') return updateEs();
   if (action === 'reset-es') return resetEs();
-  if (action === 'update-everything') return updateEverything({ channel: payload?.channel });
+  if (action === 'update-everything') return updateEverything({ channel: payload?.channel, allowDowngrade: payload?.allowDowngrade === true });
   return { ok: false, code: 'invalid-action', message: 'Unknown action.' };
 }
 
@@ -994,7 +1147,7 @@ export function createActionHandler() {
         return;
       }
       const local = isLocalRequest(req);
-      if (action !== 'status' && action !== 'updates' && !local) {
+      if (action !== 'status' && action !== 'updates' && action !== 'update-progress' && !local) {
         send(403, { ok: false, code: 'local-only', message: 'This action is only available from the local machine.' });
         return;
       }
