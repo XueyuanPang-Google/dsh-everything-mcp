@@ -9,7 +9,7 @@ the Everything index on the local machine.
 - **Windows 10 or 11.** Everything is a Windows program; this bundle does nothing on other systems.
 - **Everything installed and running** — <https://www.voidtools.com>. The tools talk to it through its
   command-line interface. Use `mcp__everything__cli` with `args: ["-startup"]` if it is not running.
-- **DeepSeek Harness desktop** (developed against 0.4.0-rc.1). No Node.js install is needed: the MCP
+- **DeepSeek Harness desktop** `^0.4.1-alpha.2` (developed against 0.4.1-alpha.2). No Node.js install is needed: the MCP
   server runs on the same runtime that hosts the Harness, and `es.exe` is bundled.
 - The volume you search must be indexed by Everything. The index stores names, sizes and dates — not
   file contents.
@@ -54,6 +54,10 @@ everything_running: yes
 everything_version: 1.5.0.1424
 everything_installed: yes
 ```
+
+The **Everything search** bundle detail page and the DSH Settings page also show an
+**Everything environment** card with live status, official website/download links, one-click install or
+download through winget, and a start button when Everything is installed but not running.
 
 Then call `mcp__everything__search` with a query such as `ext:pdf` — a list of full paths
 should come back. The `everything-search` skill should be listed in the session's skill catalog.
@@ -110,7 +114,7 @@ Everything 索引。
 - **Windows 10/11**：Everything 是 Windows 程序。
 - **已安装并正在运行 Everything**：<https://www.voidtools.com>。工具通过其命令行接口工作；若未运行，
   可用 `mcp__everything__cli` 加 `args: ["-startup"]` 启动。
-- **DeepSeek Harness 桌面版**（在 0.4.0-rc.1 上开发）。无需另外安装 Node.js：MCP 服务运行在 Harness
+- **DeepSeek Harness 桌面版** `^0.4.1-alpha.2`（在 0.4.1-alpha.2 上开发）。无需另外安装 Node.js：MCP 服务运行在 Harness
   自身的运行时上，`es.exe` 已随包附带。
 - 需要搜索的磁盘已被 Everything 索引。索引只含名称、大小和日期，不含文件内容。
 
@@ -153,6 +157,9 @@ everything_running: yes
 everything_version: 1.5.0.1424
 everything_installed: yes
 ```
+
+**Everything 搜索** 扩展包的详情页和 DSH 设置页还会显示「Everything 环境」卡片：实时状态、官网/下载页链接、
+通过 winget 的一键安装/下载，以及已安装未运行时的启动按钮。
 
 再调用 `mcp__everything__search` 搜索 `ext:pdf` 之类的条件，应返回带完整路径的结果列表，并且技能目录中
 能看到 `everything-search`。

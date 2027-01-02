@@ -7,7 +7,7 @@
 **把 Windows Everything 的文件名索引，接入 DeepSeek Harness。**  
 全盘定位 · 路径与元数据 · Everything 原生语法 · 零目录遍历
 
-[![DSH](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-4B32C3?style=for-the-badge)](#运行前提)
+[![DSH](https://img.shields.io/badge/DSH-%5E0.4.1--alpha.2-4B32C3?style=for-the-badge)](#运行前提)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](#运行前提)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-F97316?style=for-the-badge)](#-工具一览)
 [![CI](https://img.shields.io/github/actions/workflow/status/XueyuanPang-Google/dsh-everything-mcp/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/XueyuanPang-Google/dsh-everything-mcp/actions/workflows/ci.yml)
@@ -34,6 +34,7 @@
 | 🧠 **为 Agent 而设计** | 6 个职责清晰的 MCP 工具，保留 Everything 完整查询语法；结果带可信计数、整行截断与可继续的 `offset`。 |
 | 🛡️ **结果可信、有护栏** | 区分“无匹配 / 索引为空 / offset 越界”；`show` 与 `cli` 拒绝安装、卸载、服务、管理员权限与 USN 日志类开关。 |
 | 🪟 **真·开箱即用** | 零 npm 依赖；MCP 服务运行在 DSH 自己的 Node 运行时上；`es.exe` 已随包附带；非 Windows 平台整体跳过。 |
+| 🧩 **内置环境助手** | 插件详情页与设置页提供「Everything 环境」卡片：状态检测、一键安装/下载（winget）、一键启动，以及官网和下载页入口。 |
 
 ## 🧰 工具一览
 
@@ -67,7 +68,7 @@ flowchart LR
 
 1. **Windows 10 / 11**；
 2. 已安装并正在运行 [Everything](https://www.voidtools.com/downloads/)，且目标磁盘已加入索引（默认仅本地 NTFS 固定卷，移动盘与网络位置需在 Everything 里手动添加）；
-3. DeepSeek Harness `^0.4.0-rc.1`（声明在 `package.json` 的 `engines.dsh`）。
+3. DeepSeek Harness `^0.4.1-alpha.2`（声明在 `package.json` 的 `engines.dsh`）。
 
 ### 安装步骤
 
@@ -85,6 +86,8 @@ flowchart LR
 ```powershell
 git clone https://github.com/XueyuanPang-Google/dsh-everything-mcp.git
 ```
+
+安装完成后，插件详情页和 DSH 设置页会显示「Everything 环境」卡片：可查看运行状态，未安装时一键安装或下载安装包，已安装未运行时一键启动，并直接打开官网/官网下载页。
 
 更完整的安装、升级与排障说明见 [docs/INSTALL.md](docs/INSTALL.md)。
 
@@ -154,7 +157,7 @@ C:\Users\me\Documents\2025\annual-report.pdf
 ## 🛠️ 开发与测试
 
 ```text
-node --test test/mcp-server.test.mjs  # 12 项单元测试
+node --test test/mcp-server.test.mjs test/ui.test.mjs  # 15 项单元测试
 node scripts/smoke.mjs # MCP 协议冒烟（不需要安装 Everything）
 ```
 
@@ -164,7 +167,7 @@ GitHub Actions 在 `windows-latest` 上执行语法检查、单元测试与协�
 server/mcp-server.mjs   # 自包含 stdio MCP 服务（零 npm 依赖）
 server/bin/es.exe       # 随包附带的 Everything 命令行接口
 skills/everything/      # everything-search 技能与查询/命令行参考
-test/                   # 12 项 node:test 回归测试
+test/                   # 15 项 node:test 回归测试（含 UI 客户端与 Host 路由）
 scripts/smoke.mjs       # MCP 协议冒烟脚本
 docs/                   # 安装、排障与插件详情页素材
 assets/hero.svg         # README 横幅

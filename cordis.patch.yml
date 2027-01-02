@@ -22,6 +22,10 @@
         failOnStartupError: true
         toolCallTimeoutMs: 660000
 
+    - id: everything-ui
+      name: '@local/everything-mcp'
+      disabled: !!js process.platform !== 'win32'
+
     - id: skill-filesystem-everything
       name: '@deepseek-ai/dsh-skill-filesystem'
       disabled: !!js process.platform !== 'win32'

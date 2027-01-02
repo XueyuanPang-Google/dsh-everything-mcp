@@ -1,15 +1,15 @@
 {
   "name": "@local/everything-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "description": "Search and control the Everything index on this Windows machine.",
   "scripts": {
-    "test": "node --test test/mcp-server.test.mjs",
+    "test": "node --test test/mcp-server.test.mjs test/ui.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
-    "dsh": "^0.4.0-rc.1"
+    "dsh": "^0.4.1-alpha.2"
   },
   "repository": {
     "type": "git",
@@ -20,11 +20,15 @@
     "url": "https://github.com/XueyuanPang-Google/dsh-everything-mcp/issues"
   },
   "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "cordis.patch.yml",
+    "index.js",
+    "client.js",
     "locale/*.json",
     "docs",
     "assets",
@@ -39,6 +43,14 @@
       "patch": "./cordis.patch.yml",
       "platforms": [
         "win32"
+      ]
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
   }

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Everything 搜索",
-    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、count、export、show、cli、status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。关闭该扩展会移除这些工具与技能。",
+    "description": "通过 Everything 索引在本机任意位置查找文件和文件夹，并可统计、导出或展示结果。安装后提供 mcp__everything__search、count、export、show、cli、status 六个工具和一个 everything-search 技能。需要 Everything 正在运行且该卷已被索引；索引只含名称、大小与日期，不含文件内容；仅限 Windows。扩展包详情页和 DSH 设置页提供「Everything 环境」卡片，可查看状态、打开官网/官网下载页、通过 winget 一键安装或下载安装包，并一键启动 Everything。关闭该扩展会移除这些工具、技能与界面。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
