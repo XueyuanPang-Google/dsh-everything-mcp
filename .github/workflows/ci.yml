@@ -66,46 +66,5 @@ jobs:
             exit 1
           }
           Write-Host "es.exe SHA-256 matches baseline: $actual"
-
       - name: Verify npm package contents
-        shell: pwsh
-        run: |
-          $required = @(
-            'package.json',
-            'LICENSE',
-            'THIRD_PARTY_NOTICES.md',
-            'README.md',
-            'README.en.md',
-            'CHANGELOG.md',
-            'SECURITY.md',
-            'cordis.patch.yml',
-            'index.js',
-            'client.js',
-            'icon.svg',
-            'locale/en.json',
-            'locale/zh.json',
-            'docs/DETAIL.md',
-            'docs/DETAIL.zh.md',
-            'docs/INSTALL.md',
-            'docs/preview.svg',
-            'docs/preview.zh.svg',
-            'assets/hero.svg',
-            'server/mcp-server.mjs',
-            'server/bin/es.exe',
-            'skills/everything/SKILL.md',
-            'skills/everything/references/everything-cli.md',
-            'skills/everything/references/query-syntax.md',
-            'scripts/smoke.mjs'
-          )
-          $raw = npm pack --dry-run --json 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Error "npm pack --dry-run failed with exit code $LASTEXITCODE"; exit 1 }
-          $pack = ($raw | Out-String) | ConvertFrom-Json
-          # npm 10/11 print an array with one entry; npm 12 prints an object keyed by package name.
-          $entry = if ($pack -is [array]) { $pack[0] } else { $pack.PSObject.Properties | Select-Object -First 1 | ForEach-Object { $_.Value } }
-          $files = @($entry.files | ForEach-Object { $_.path })
-          $missing = @($required | Where-Object { $_ -notin $files })
-          if ($missing.Count -gt 0) {
-            Write-Error ("Missing required files in npm pack output: " + ($missing -join ', '))
-            exit 1
-          }
-          Write-Host ("npm pack contains all {0} required files ({1} files total)." -f $required.Count, $files.Count)
+        run: node scripts/verify-pack.mjs
